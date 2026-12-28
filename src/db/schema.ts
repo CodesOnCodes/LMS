@@ -10,7 +10,9 @@ const id = () => uuid("id").primaryKey().defaultRandom();
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const created = () => at("created_at").notNull().defaultNow();
 
-export const schools = pgTable("schools", { id: id(), name: text("name").notNull(), createdAt: created() });
+export const schools = pgTable("schools", { id: id(), name: text("name").notNull(),
+  // A practice school of made-up people. It is wiped and rebuilt every time the practice site starts.
+  demo: boolean("demo").notNull().default(false), createdAt: created() });
 const school = () => uuid("school_id").notNull().references(() => schools.id, { onDelete: "cascade" });
 
 export const users = pgTable("users", {

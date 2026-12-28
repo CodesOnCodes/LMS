@@ -32,13 +32,27 @@ npm run dev
 
 Open http://localhost:3000 and sign in as `admin@demo.example`, `teacher@demo.example`, `parent@demo.example`, `ama@demo.example` or `leila@demo.example`. The password is `demo-password`.
 
-On a real system, skip `db:seed` and create the school instead:
+`db:seed` rebuilds only the practice school. To create a real one:
 
 ```bash
 npm run school:create -- "School name" "Admin name" admin@school.example
 ```
 
 `npm test` wipes and refills the test database. After changing `src/db/schema.ts`, run `npm run db:generate` and then `npm run db:migrate`.
+
+## Put it online
+
+This puts a practice school of made-up people on the internet with [Render](https://render.com).
+
+[Set it up on Render](https://dashboard.render.com/blueprint/new?repo=https%3A%2F%2Fgithub.com%2FCodesOnCodes%2FLMS)
+
+1. Sign in to Render with GitHub and open the link above.
+2. When it asks for `DEMO_PASSWORD`, choose one with at least 12 characters. Everyone in the practice school signs in with it.
+3. Apply, wait for the first build, and open the address Render gives you.
+
+Every restart wipes and rebuilds the practice school, so its dates stay current. To refresh it, restart the service in Render. On the free plan the site sleeps when no one uses it, takes about a minute to wake, and starts fresh each time. The free database expires after 30 days.
+
+For a real school, use paid plans with database backups, remove `DEMO_PASSWORD`, and work through "Before a real school uses it" below. Create the school with `npm run school:create`.
 
 ## Where things are
 

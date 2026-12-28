@@ -5,15 +5,20 @@ import { today } from "../src/lib/dates";
 import { hashPassword } from "../src/lib/password";
 import { SKILLS } from "../src/lib/skills";
 
-// Made-up people for trying the app. The password is public, so never run this on a live system.
-if (process.env.NODE_ENV === "production") throw new Error("Demo data must not be added in production.");
-if ((await db.select().from(t.schools).limit(1)).length) throw new Error("The database already has a school. Demo data needs an empty one.");
-const password = "demo-password", passwordHash = await hashPassword(password);
+// Rebuilds the practice school of made-up people. It never touches a real school.
+const online = process.env.NODE_ENV === "production", password = process.env.DEMO_PASSWORD?.trim() || (online ? "" : "demo-password");
+if (!password) {
+  console.log("DEMO_PASSWORD is not set, so there is no practice school.");
+  process.exit(0);
+}
+if (online && password.length < 12) throw new Error("DEMO_PASSWORD needs at least 12 characters, because anyone on the internet can reach the sign-in page.");
+const passwordHash = await hashPassword(password);
 const ROWS = "Ama Owusu 222220012222|Daniel Mensah 222222222222|Priya Nair 222222212222|Kofi Asante 210121112121|Chidera Obi 222220002222|Lucas Meyer 222122222221|Zainab Bello 222221012222|Nana Yaw Boateng 122222221212|Mei Lin 222222222222|Yasmine Diallo 221210012221|Ethan Clarke 222222112122|Efua Quaye 222220112122|Omar Farouk 202112212022|Abena Sarpong 222222222212|Tobias Adjei 222221112222|Grace Tetteh 212222022222|Leila Haddad -".split("|").map((r) => { const i = r.lastIndexOf(" "); return { name: r.slice(0, i), levels: r.slice(i + 1) }; });
 const plus = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 await db.transaction(async (tx) => {
-  const [school] = await tx.insert(t.schools).values({ name: "Sample International School" }).returning();
+  await tx.delete(t.schools).where(eq(t.schools.demo, true));
+  const [school] = await tx.insert(t.schools).values({ name: "Sample International School", demo: true }).returning();
   const person = async (role: "admin" | "teacher" | "student" | "parent", name: string, user: string) =>
     (await tx.insert(t.users).values({ schoolId: school!.id, role, name, email: `${user}@demo.example`, passwordHash, mustChangePassword: false }).returning())[0]!.id;
   await person("admin", "Akosua Admin", "admin");
@@ -71,4 +76,4 @@ await db.transaction(async (tx) => {
   await tx.insert(t.announcements).values({ schoolId: school!.id, title: "Welcome to the new term", body: "Maths clinics run every Wednesday after school." });
 });
 await pool.end();
-console.log(`Demo school ready. Sign in as admin, teacher, parent, ama or leila @demo.example with the password "${password}".`);
+console.log(`Practice school ready. Sign in as admin, teacher, parent, ama or leila @demo.example${online ? " with your DEMO_PASSWORD" : ` with the password "${password}"`}.`);

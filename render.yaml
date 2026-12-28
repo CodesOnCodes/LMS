@@ -1,0 +1,26 @@
+# Puts the practice school online with Render. See "Put it online" in README.md.
+services:
+  - type: web
+    name: nsaa
+    runtime: node
+    region: frankfurt # The closest Render region to Accra.
+    plan: free # Sleeps when idle. Change to "starter" to keep it awake.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:online
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nsaa-db
+          property: connectionString
+      # Render asks for this once. Everyone in the practice school signs in with it.
+      - key: DEMO_PASSWORD
+        sync: false
+databases:
+  - name: nsaa-db
+    region: frankfurt
+    plan: free # Expires after 30 days. Use a paid plan, with backups, for a real school.
+    postgresMajorVersion: "16"
+    ipAllowList: [] # Only the app can reach the database.
