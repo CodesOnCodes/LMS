@@ -5,6 +5,7 @@ import { logout } from "@/app/actions";
 import { Glyph, NavLink } from "@/components/nav";
 import { db } from "@/db";
 import { conversations, messages, notices } from "@/db/schema";
+import { isStaff } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const me = await requireUser();
@@ -13,8 +14,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     db.select({ n: count() }).from(notices).where(and(eq(notices.userId, me.id), isNull(notices.readAt))),
   ]);
   return <div className="shell"><div className="side"><i className="edge" /><Link className="brand" href="/home">Nsaa</Link>
-    <nav className="nav main" aria-label="Main"><NavLink href="/home" icon="home">Home</NavLink><NavLink href="/calendar" icon="calendar">Calendar</NavLink><NavLink href="/messages" icon="messages" n={m!.n}>Messages</NavLink>
-      {me.role === "admin" && <NavLink href="/people" icon="people">People</NavLink>}{(me.role === "admin" || me.role === "parent") && <NavLink href="/fees" icon="fees">Fees</NavLink>}{me.role === "student" && <><NavLink href="/check" icon="check">Gap check</NavLink><NavLink href={`/students/${me.id}`} icon="progress">Progress</NavLink></>}</nav>
-    <div className="nav foot"><NavLink href="/notices" icon="bell" n={n!.n}>Updates</NavLink><NavLink href="/account" icon="account">Account</NavLink><form action={logout}><button><Glyph name="out" /><span>Sign out</span></button></form></div>
+    <nav className="nav main" aria-label="Main"><NavLink href="/home" icon="home">Home</NavLink><NavLink href="/calendar" icon="calendar">Calendar</NavLink><NavLink href="/timetable" icon="timetable" wide>Timetable</NavLink><NavLink href="/messages" icon="messages" n={m!.n}>Messages</NavLink>
+      {me.role === "admin" && <NavLink href="/people" icon="people">People</NavLink>}{(me.role === "admin" || me.role === "parent") && <NavLink href="/fees" icon="fees">Fees</NavLink>}{me.role === "student" && <><NavLink href="/check" icon="check">Gap check</NavLink><NavLink href={`/students/${me.id}`} icon="progress">Progress</NavLink></>}
+      {me.role !== "student" && <><NavLink href="/meetings" icon="meetings" wide>Meetings</NavLink><NavLink href="/slips" icon="slips" wide>Slips</NavLink></>}{isStaff(me) && <NavLink href="/watch" icon="watch" wide>Needs a hand</NavLink>}</nav>
+    <div className="nav foot">{me.role !== "parent" && <NavLink href="/search" icon="search">Search</NavLink>}<NavLink href="/notices" icon="bell" n={n!.n}>Updates</NavLink><NavLink href="/account" icon="account">Account</NavLink><form action={logout}><button><Glyph name="out" /><span>Sign out</span></button></form></div>
   </div><div>{children}</div></div>;
 }

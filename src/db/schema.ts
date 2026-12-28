@@ -154,11 +154,17 @@ export const notices = pgTable("notices", {
 
 const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 // With no lesson or submission, a file belongs to the course's file library.
+// Work a student chose to keep. Seen by the student, their family and their staff, never by classmates.
+export const pieces = pgTable("pieces", {
+  id: id(), studentId: user("student_id"), classId: klass(), title: text("title").notNull(), reflection: text("reflection").notNull(), createdAt: created(),
+}, (t) => [index().on(t.studentId)]);
+
 export const files = pgTable("files", {
   id: id(), classId: klass(), lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
   submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "cascade" }),
+  pieceId: uuid("piece_id").references(() => pieces.id, { onDelete: "cascade" }),
   name: text("name").notNull(), size: integer("size").notNull(), createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
-}, (t) => [index().on(t.classId), index().on(t.lessonId), index().on(t.submissionId)]);
+}, (t) => [index().on(t.classId), index().on(t.lessonId), index().on(t.submissionId), index().on(t.pieceId)]);
 // Kept apart so that listing files never loads their contents.
 export const fileData = pgTable("file_data", { fileId: uuid("file_id").primaryKey().references(() => files.id, { onDelete: "cascade" }), data: bytes("data").notNull() });
 
@@ -190,3 +196,25 @@ export const payments = pgTable("payments", {
   reference: text("reference").notNull().default(""), paidOn: date("paid_on").notNull(), voided: boolean("voided").notNull().default(false),
   recordedBy: uuid("recorded_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
 }, (t) => [index().on(t.feeId), check("payment_positive", sql`${t.amount} > 0`)]);
+
+// A permission slip. No class means every student in the school.
+export const slips = pgTable("slips", {
+  id: id(), schoolId: school(), classId: uuid("class_id").references(() => classes.id, { onDelete: "cascade" }), title: text("title").notNull(), details: text("details").notNull(),
+  dueOn: date("due_on").notNull(), createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+export const slipAnswers = pgTable("slip_answers", {
+  slipId: uuid("slip_id").notNull().references(() => slips.id, { onDelete: "cascade" }), studentId: user("student_id"), agreed: boolean("agreed").notNull(), note: text("note").notNull().default(""),
+  signedName: text("signed_name").notNull(), signedBy: uuid("signed_by").references(() => users.id, { onDelete: "set null" }), signedAt: at("signed_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.slipId, t.studentId] })]);
+
+// One bookable time with a teacher. It is free until a parent and student are set.
+export const meetings = pgTable("meetings", {
+  id: id(), teacherId: user("teacher_id"), day: date("day").notNull(), starts: text("starts").notNull(), ends: text("ends").notNull(), place: text("place").notNull().default(""),
+  parentId: uuid("parent_id").references(() => users.id, { onDelete: "set null" }), studentId: uuid("student_id").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [unique().on(t.teacherId, t.day, t.starts), index().on(t.parentId), check("meeting_order", sql`${t.starts} < ${t.ends}`)]);
+
+// A parent telling the school that a child will be away.
+export const absences = pgTable("absences", {
+  id: id(), studentId: user("student_id"), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull(), reason: text("reason").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.studentId), check("absence_order", sql`${t.startsOn} <= ${t.endsOn}`)]);

@@ -1,19 +1,24 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { fileData, files, submissions } from "@/db/schema";
-import { findClass, isStaff, type Me } from "./access";
+import { fileData, files, pieces, submissions } from "@/db/schema";
+import { findClass, findStudent, isStaff, type Me } from "./access";
 
 // Contents live in the database, so one backup covers everything. Move them to object storage when they outgrow it.
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const tooBig = (f: File) => f.size > 10 * 2 ** 20;
-export async function keepFile(tx: Tx, f: File, to: { classId: string; createdBy: string; lessonId?: string; submissionId?: string }) {
+export async function keepFile(tx: Tx, f: File, to: { classId: string; createdBy: string; lessonId?: string; submissionId?: string; pieceId?: string }) {
   const name = f.name.replace(/[\u0000-\u001f\u007f/\\]/g, " ").trim().slice(-150) || "File";
   const [row] = await tx.insert(files).values({ ...to, name, size: f.size }).returning({ id: files.id });
   await tx.insert(fileData).values({ fileId: row!.id, data: Buffer.from(await f.arrayBuffer()) });
 }
-/** Class members may open course files. Handed-in files are for the student who sent them and the class's staff. */
+/** Class members may open course files. Handed-in files are for the student who sent them and the class's staff.
+ *  Showcase files are for anyone who may see that student. */
 export async function findFile(me: Me, id: string) {
   const [f] = await db.select().from(files).where(eq(files.id, id));
+  if (f?.pieceId) {
+    const [p] = await db.select().from(pieces).where(eq(pieces.id, f.pieceId));
+    return p && (await findStudent(me, p.studentId)) ? f : null;
+  }
   if (!f || !(await findClass(me, f.classId))) return null;
   if (!f.submissionId || isStaff(me)) return f;
   const [s] = await db.select().from(submissions).where(eq(submissions.id, f.submissionId));

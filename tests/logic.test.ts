@@ -1,3 +1,5 @@
+import { begun, splitTimes } from "@/lib/times";
+import { reasons } from "@/lib/watch";
 import { readCsv, writeCsv } from "@/lib/csv";
 import { pesewas } from "@/lib/money";
 import { readPeople } from "@/lib/people-import";
@@ -89,4 +91,16 @@ it("reads money without rounding", () => expect(["1,250.5", "0.29", "4500", "1.2
 it("reads rubrics, or refuses unclear ones", () => {
   expect(readRubric("Method = 4\n\n a = b = 6 ")).toEqual([{ name: "Method", points: 4 }, { name: "a = b", points: 6 }]);
   expect(["Method", "Method = 0", "= 4"].map(readRubric)).toEqual([null, null, null]);
+});
+it("splits an evening into whole meetings", () => {
+  expect(splitTimes("17:00", "17:35", 10).map((x) => x.starts)).toEqual(["17:00", "17:10", "17:20"]);
+  expect(splitTimes("18:00", "17:00", 10)).toEqual([]);
+  expect(splitTimes("23:50", "23:59", 5)).toEqual([{ starts: "23:50", ends: "23:55" }]);
+  const now = new Date("2026-05-01T17:10:30Z");
+  expect([begun("2026-05-01", "17:10", now), begun("2026-05-01", "17:11", now), begun("2026-04-30", "23:00", now)]).toEqual([true, false, true]);
+});
+it("gives reasons only past clear limits", () => {
+  expect(reasons({ lessons: 20, away: 2, missing: 1, low: [] })).toEqual([]);
+  expect(reasons({ lessons: 40, away: 3, missing: 0, low: [] })).toEqual([]);
+  expect(reasons({ lessons: 20, away: 3, missing: 2, low: [{ subject: "Maths", grade: 41.6 }] })).toHaveLength(3);
 });

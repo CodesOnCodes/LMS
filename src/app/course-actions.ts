@@ -66,7 +66,7 @@ export async function addFile(_: FormState, fd: FormData): Promise<FormState> {
 export async function deleteFile(_: FormState, fd: FormData): Promise<FormState> {
   const me = await staff();
   return run(z.object({ fileId: id }), fd, async (d) => {
-    const [f] = await db.select().from(t.files).where(and(eq(t.files.id, d.fileId), isNull(t.files.submissionId)));
+    const [f] = await db.select().from(t.files).where(and(eq(t.files.id, d.fileId), isNull(t.files.submissionId), isNull(t.files.pieceId)));
     if (!f || !(await staffClass(me, f.classId))) return DENIED;
     await db.delete(t.files).where(eq(t.files.id, f.id));
     return { ok: "File deleted." };

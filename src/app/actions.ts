@@ -9,7 +9,7 @@ import { findClass, findStudent, people } from "@/lib/access";
 import { blank, day, DENIED, email, enrolled, id, inSchool, level, line, long, newPassword, run, skillId, staffClass } from "@/lib/action";
 import { currentUser, endSession, requireUser, startSession } from "@/lib/auth";
 import { answer, newCheck, NOT_SURE } from "@/lib/check";
-import { today } from "@/lib/dates";
+import { showDay, today } from "@/lib/dates";
 import { keepFile, tooBig } from "@/lib/files";
 import type { FormState } from "@/lib/form";
 import { familyOf, notify, notifyClass } from "@/lib/notify";
@@ -254,7 +254,12 @@ export async function saveAttendance(_: FormState, fd: FormData): Promise<FormSt
       rows.push({ classId: d.classId, studentId: s.id, day: d.day, status: status.data });
     }
     if (!rows.length) return { error: "This class has no students yet." };
+    const was = await db.select().from(t.attendance).where(and(eq(t.attendance.classId, d.classId), eq(t.attendance.day, d.day), eq(t.attendance.status, "absent")));
     await db.insert(t.attendance).values(rows).onConflictDoUpdate({ target: [t.attendance.classId, t.attendance.studentId, t.attendance.day], set: { status: sql`excluded.status` } });
+    // Tell a family once, the first time their child is marked absent from this lesson.
+    const c = (await staffClass(me, d.classId))!, names = new Map((await people(d.classId, "student")).map((s) => [s.id, s.name]));
+    for (const r of rows.filter((r) => r.status === "absent" && !was.some((w) => w.studentId === r.studentId)))
+      await notify(await familyOf([r.studentId]), `${names.get(r.studentId)} was marked absent from ${c.subject} on ${showDay(d.day)}`, `/students/${r.studentId}`);
     return { ok: "Attendance saved." };
   });
 }
