@@ -16,7 +16,7 @@ export function overall(items: Item[], scores: Map<string, number>, categories: 
 }
 
 /** Everything the gradebook shows, for some or all of a class's students. The best quiz attempt counts. */
-export async function gradebook(classId: string, students: string[]) {
+export async function gradebook(classId: string, students: string[], term?: { startsOn: string; endsOn: string }) {
   const categories = await db.select().from(t.categories).where(eq(t.categories.classId, classId)).orderBy(t.categories.name);
   const as = await db.select().from(t.assignments).where(eq(t.assignments.classId, classId));
   const qs = await db.select().from(t.quizzes).where(and(eq(t.quizzes.classId, classId), eq(t.quizzes.published, true)));
@@ -24,7 +24,7 @@ export async function gradebook(classId: string, students: string[]) {
   const items: Item[] = [
     ...as.map((a) => ({ id: a.id, type: "assignment" as const, title: a.title, max: a.maxScore, categoryId: a.categoryId, dueOn: a.dueOn })),
     ...qs.map((q) => ({ id: q.id, type: "quiz" as const, title: q.title, max: pts.filter((p) => p.quizId === q.id).reduce((a, p) => a + p.points, 0), categoryId: q.categoryId, dueOn: q.dueOn })),
-  ].sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  ].filter((i) => !term || (i.dueOn >= term.startsOn && i.dueOn <= term.endsOn)).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const scores = new Map(students.map((s) => [s, new Map<string, number>()]));
   if (students.length) {
     if (as.length) for (const s of await db.select().from(t.submissions).where(and(inArray(t.submissions.assignmentId, as.map((a) => a.id)), inArray(t.submissions.studentId, students), isNotNull(t.submissions.score))))

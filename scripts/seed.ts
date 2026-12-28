@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, pool } from "../src/db";
 import * as t from "../src/db/schema";
 import { today } from "../src/lib/dates";
@@ -17,6 +17,8 @@ const ROWS = "Ama Owusu 222220012222|Daniel Mensah 222222222222|Priya Nair 22222
 const plus = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 await db.transaction(async (tx) => {
+  // Payments are protected from deletion, so the practice ones go first.
+  await tx.delete(t.payments).where(inArray(t.payments.feeId, tx.select({ id: t.fees.id }).from(t.fees).innerJoin(t.schools, eq(t.schools.id, t.fees.schoolId)).where(eq(t.schools.demo, true))));
   await tx.delete(t.schools).where(eq(t.schools.demo, true));
   const [school] = await tx.insert(t.schools).values({ name: "Sample International School", demo: true }).returning();
   const person = async (role: "admin" | "teacher" | "student" | "parent", name: string, user: string) =>
@@ -44,11 +46,11 @@ await db.transaction(async (tx) => {
   await tx.insert(t.lessonsDone).values(ids.slice(0, 12).flatMap((studentId, i) => ls.slice(0, i % 3).concat(ls[0]!).filter((l, n, all) => all.indexOf(l) === n).map((l) => ({ lessonId: l.id, studentId }))));
   const [home, tests] = await tx.insert(t.categories).values([{ classId: c!.id, name: "Homework", weight: 40 }, { classId: c!.id, name: "Quizzes", weight: 60 }]).returning();
   const [a, old] = await tx.insert(t.assignments).values([
-    { classId: c!.id, categoryId: home!.id, title: "Matching fractions", instructions: "Write three fractions equal to 1/2. Explain how you know.", skill: "equivalent-fractions", dueOn: plus(5), maxScore: 10, createdBy: teacher },
+    { classId: c!.id, categoryId: home!.id, title: "Matching fractions", instructions: "Write three fractions equal to 1/2. Explain how you know.", rubric: [{ name: "Three equal fractions", points: 6 }, { name: "Clear explanation", points: 4 }], skill: "equivalent-fractions", dueOn: plus(5), maxScore: 10, createdBy: teacher },
     { classId: c!.id, categoryId: home!.id, title: "Times tables sprint", instructions: "Write out the 7 and 8 times tables.", skill: "times-tables", dueOn: plus(-3), maxScore: 20, createdBy: teacher },
   ]).returning();
   await tx.insert(t.submissions).values([{ assignmentId: a!.id, studentId: ids[1]!, body: "2/4, 3/6 and 5/10. The bottom is always double the top." },
-    ...ids.slice(0, 16).map((studentId, i) => ({ assignmentId: old!.id, studentId, body: "All done.", submittedAt: at(0), gradedAt: at(9), score: 20 - ((i * 7) % 9), feedback: "Good effort." }))]);
+    ...ids.slice(0, 16).map((studentId, i) => ({ assignmentId: old!.id, studentId, body: "All done.", submittedAt: at(0), gradedAt: at(9), score: 20 - ((i * 7 + 3) % 9), feedback: "Good effort." }))]);
   const quiz = async (title: string, dueOn: string, extra: object) => (await tx.insert(t.quizzes).values({ classId: c!.id, categoryId: tests!.id, title, dueOn, published: true, ...extra }).returning())[0]!.id;
   const q1 = await quiz("Fractions quick quiz", plus(6), { minutes: 15, tries: 2, instructions: "Show what you know about fractions." });
   await tx.insert(t.questions).values([
@@ -59,15 +61,27 @@ await db.transaction(async (tx) => {
   ]);
   const q0 = await quiz("Number warm-up", plus(-2), {});
   const [w] = await tx.insert(t.questions).values({ quizId: q0, kind: "truefalse", prompt: "7 × 8 = 56", options: ["True", "False"], right: ["0"], points: 10 }).returning();
-  await tx.insert(t.attempts).values(ids.slice(0, 14).map((studentId, i) => ({ quizId: q0, studentId, answers: { [w!.id]: [i % 5 ? "0" : "1"] }, marks: { [w!.id]: i % 5 ? 10 : 0 }, score: i % 5 ? 10 : 0, submittedAt: at(5) })));
+  await tx.insert(t.attempts).values(ids.slice(0, 14).map((studentId, i) => ({ quizId: q0, studentId, answers: { [w!.id]: [(i + 4) % 5 ? "0" : "1"] }, marks: { [w!.id]: (i + 4) % 5 ? 10 : 0 }, score: (i + 4) % 5 ? 10 : 0, submittedAt: at(5) })));
   const [topic] = await tx.insert(t.topics).values({ classId: c!.id, title: "Where do you see fractions at home?", body: "Share one example from your kitchen, a game or a shop.", createdBy: teacher, pinned: true }).returning();
   await tx.insert(t.posts).values([{ topicId: topic!.id, body: "We cut the waakye pot into quarters so everyone got the same.", createdBy: ids[0]!, createdAt: at(1) }, { topicId: topic!.id, body: "Football has two halves!", createdBy: ids[3]!, createdAt: at(2) }]);
+  const courses = [c!.id];
   for (const [subject, name, about] of [["English", "Kojo Reader", "We read one novel together this term and write our own stories."], ["Science", "Adwoa Curie", "Plants, forces and the night sky, with an experiment every week."], ["French", "Marc Diop", "Speaking, songs and stories in French."]] as const) {
     const who = await person("teacher", name, subject.toLowerCase());
     const [x] = await tx.insert(t.classes).values({ schoolId: school!.id, name: "Grade 5 Blue", subject, grade: 5, about }).returning();
+    courses.push(x!.id);
     await tx.insert(t.members).values([who, ...ids].map((userId) => ({ classId: x!.id, userId })));
     await tx.insert(t.lessons).values({ classId: x!.id, title: `Welcome to ${subject}`, body: about, createdBy: who });
   }
+  const hours = [["08:00", "09:00"], ["09:10", "10:10"], ["10:40", "11:40"], ["12:40", "13:40"]] as const, rooms = ["Room 4", "Library", "Science lab", "Room 7"];
+  await tx.insert(t.slots).values([1, 2, 3, 4, 5].flatMap((weekday) => hours.map(([starts, ends], i) => { const k = (i + weekday) % 4; return { classId: courses[k]!, weekday, starts, ends, room: rooms[k]! }; })));
+  await tx.insert(t.terms).values([{ schoolId: school!.id, name: "Term 1", startsOn: plus(-150), endsOn: plus(-71) }, { schoolId: school!.id, name: "Term 2", startsOn: plus(-50), endsOn: plus(30) }]);
+  const praise = [["kindness", "Shared her lunch with a new classmate."], ["effort", "Practised the 8 times table every night this week."], ["curiosity", "Asked why the sky turns orange, then found out."], ["teamwork", "Made sure everyone had a turn in the science group."], ["kindness", "Helped a younger child find their classroom."], ["courage", "Read her own poem to the whole class."], ["leadership", "Led the clean-up after art without being asked."]] as const;
+  await tx.insert(t.merits).values([...praise.map(([value, note], i) => ({ studentId: ids[0]!, value, note, createdBy: teacher, createdAt: at(i) })), ...ids.slice(1).flatMap((studentId, i) => praise.slice(0, i % 4).map(([value], n) => ({ studentId, value, note: "Seen in class this week.", createdBy: teacher, createdAt: at(n) })))]);
+  const owed = await tx.insert(t.fees).values([...ids.map((studentId) => ({ schoolId: school!.id, studentId, title: "Term 2 tuition", amount: 450000, dueOn: plus(-7) })), ...ids.map((studentId) => ({ schoolId: school!.id, studentId, title: "Science trip", amount: 18000, dueOn: plus(12) }))]).returning();
+  await tx.insert(t.payments).values(owed.slice(0, 17).flatMap((f, i) => (i % 4 === 3 ? [] : [{ feeId: f.id, amount: i % 4 ? 450000 : 300000, method: i % 2 ? "Bank transfer" : "Mobile money", reference: `SAMPLE-${100 + i}`, paidOn: plus(-9) }])));
+  const [poll] = await tx.insert(t.polls).values({ classId: c!.id, question: "Which maths game should we play on Friday?", options: ["Fraction bingo", "Times table relay", "Angle hunt"] }).returning();
+  await tx.insert(t.votes).values(ids.slice(1, 12).map((userId, i) => ({ pollId: poll!.id, userId, choice: [0, 1, 0, 2][i % 4]! })));
+  await tx.insert(t.reports).values({ classId: c!.id, studentId: ids[0]!, body: "Ama works with care and explains her thinking well. Her next step is matching fractions that show the same amount.", approvedAt: at(3) });
   const [aId, bId] = [parent, teacher].sort() as [string, string], [talk] = await tx.insert(t.conversations).values({ schoolId: school!.id, aId, bId }).returning();
   await tx.insert(t.messages).values([{ conversationId: talk!.id, senderId: parent, body: "Good morning. Ama enjoyed the paper folding. What can we practise at home?", readAt: at(5), createdAt: at(1) }, { conversationId: talk!.id, senderId: teacher, body: "Thank you! Fold a sheet in half and then in half again, and ask Ama which parts match.", createdAt: at(2) }]);
   await tx.insert(t.events).values([{ schoolId: school!.id, title: "Open evening", details: "Meet the teachers in the main hall.", day: plus(4), time: "17:30" }, { schoolId: school!.id, classId: c!.id, title: "Maths games day", day: plus(8), time: "10:00" }]);

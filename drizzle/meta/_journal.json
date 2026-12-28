@@ -29,6 +29,13 @@
       "when": 1798457229229,
       "tag": "0003_red_reaper",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798458373502,
+      "tag": "0004_elite_fixer",
+      "breakpoints": true
     }
   ]
 }

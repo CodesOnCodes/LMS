@@ -1,6 +1,9 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import Link from "next/link";
 import { recordEvidence, saveReport } from "@/app/actions";
+import { giveMerit, removeMerit } from "@/app/school-actions";
 import { Form } from "@/components/form";
+import { MeritCloth, Swatchlet, ValueKey } from "@/components/merit";
 import { Field, Key, Maths, Page, Panel, Ring, Swatch } from "@/components/ui";
 import { db } from "@/db";
 import * as t from "@/db/schema";
@@ -10,6 +13,7 @@ import { showDay } from "@/lib/dates";
 import { draftReport, firstStep, levelName, lower } from "@/lib/gaps";
 import { gradebook } from "@/lib/grades";
 import { hasMap, skill, SKILLS } from "@/lib/skills";
+import { isValue, VALUES } from "@/lib/values";
 export default async function Student({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser(), s = await studentOr404(me, (await params).id), staff = isStaff(me), self = me.id === s.id;
   const levels = (await levelsFor([s.id])).get(s.id)!, next = firstStep(levels), any = Object.keys(levels).length > 0;
@@ -22,9 +26,12 @@ export default async function Student({ params }: { params: Promise<{ id: string
   const drafts = staff ? await db.select().from(t.reports).where(and(eq(t.reports.studentId, s.id), isNull(t.reports.approvedAt), inArray(t.reports.classId, ids))) : [];
   const seen = staff ? await db.select().from(t.evidence).where(eq(t.evidence.studentId, s.id)).orderBy(desc(t.evidence.createdAt)).limit(12) : [];
   const grades = await Promise.all(sees.map(async (c) => ({ ...c, g: (await gradebook(c.id, [s.id])).overall(s.id) })));
+  const merits = (await db.select({ m: t.merits, by: t.users.name }).from(t.merits).leftJoin(t.users, eq(t.users.id, t.merits.createdBy)).where(eq(t.merits.studentId, s.id)).orderBy(t.merits.createdAt)).flatMap((x) => (isValue(x.m.value) ? [{ ...x.m, value: x.m.value, by: x.by }] : []));
   const total = att.reduce((a, x) => a + x.n, 0), here = att.filter((x) => x.status === "present" || x.status === "late").reduce((a, x) => a + x.n, 0);
   const title = !any ? s.name : next ? (self ? `Your next step is ${lower(next)}` : `${s.name}'s next step is ${lower(next)}`) : `${self ? "You are" : `${s.name} is`} secure in every skill checked`;
-  return <Page title={title} intro={[any && !self ? "" : s.name, ...classes.map((c) => `${c.name}, ${c.subject}`)].filter(Boolean).join(" · ")}><div className="two"><div className="col">
+  return <Page title={title} intro={[any && !self ? "" : s.name, ...classes.map((c) => `${c.name}, ${c.subject}`)].filter(Boolean).join(" · ")} extra={<Link href={`/students/${s.id}/report`}>Open the report card</Link>}><div className="two"><div className="col">
+    <Panel title={self ? "Your cloth" : `${s.name}'s cloth`}><MeritCloth values={merits.map((m) => m.value)} name={s.name} />{merits.length ? <ul className="list">{merits.slice(-3).reverse().map((m) => <li key={m.id} className="merit-row"><Swatchlet v={m.value} /><div><b>{VALUES[m.value]}</b><p>{m.note}</p><span className="soft sm">{m.by ?? "Staff"}, {showDay(m.createdAt)}</span></div>{staff && (me.role === "admin" || m.createdBy === me.id) && <Form action={removeMerit} hidden={{ meritId: m.id }}><button className="link" aria-label={`Remove ${VALUES[m.value]}: ${m.note}`}>Remove</button></Form>}</li>)}</ul> : <p className="soft">A new strip is woven in each time a teacher sees something worth praising.</p>}<ValueKey />
+      {staff && <details><summary>Weave a strip</summary><Form action={giveMerit} hidden={{ studentId: s.id }} clear><Field label="Value"><select name="value">{Object.entries(VALUES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field><Field label="What the child did"><textarea name="note" required /></Field><p className="soft sm">The child and their family will see this.</p><button className="b">Weave it in</button></Form></details>}</Panel>
     {grades.length > 0 && <Panel title="Grades so far"><div className="row" style={{ gap: 28 }}>{grades.map((c) => <div key={c.id} className="stack" style={{ justifyItems: "center" }}><Ring value={c.g} label={c.subject} /><b>{c.subject}</b></div>)}</div></Panel>}
     <Panel title="Maths skills">{any ? <><ul className="skills">{SKILLS.map((k) => <li key={k.id} className={k.id === next ? "root" : ""}><Swatch level={levels[k.id]} /><b>{k.name}</b><span className="soft sm">{k.id === next ? "Start here. " : ""}{levelName(levels[k.id])}</span></li>)}</ul><Key /></> : <p>Nothing has been checked yet.</p>}
       {next && <><h3>{staff ? "What to try" : "Try this at home"}</h3><p><Maths>{staff ? skill(next).teach : skill(next).home}</Maths></p></>}</Panel>

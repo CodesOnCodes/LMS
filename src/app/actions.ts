@@ -14,6 +14,7 @@ import { keepFile, tooBig } from "@/lib/files";
 import type { FormState } from "@/lib/form";
 import { familyOf, notify, notifyClass } from "@/lib/notify";
 import { checkPassword, hashPassword, temporaryPassword } from "@/lib/password";
+import { readRubric, writeRubric } from "@/lib/rubric";
 import { hasMap } from "@/lib/skills";
 
 // ---- Signing in ----
@@ -154,15 +155,19 @@ export async function deleteLesson(_: FormState, fd: FormData): Promise<FormStat
 export async function postAssignment(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireUser("admin", "teacher");
   const r = z.object({ classId: id, assignmentId: blank(id), categoryId: blank(id), title: line("Title"), instructions: long("Instructions"), skill: blank(skillId), dueOn: day,
-    maxScore: z.coerce.number("Enter the marks available.").int("Use whole marks.").min(1, "Marks must be 1 or more.").max(1000) });
-  return run(r, fd, async ({ assignmentId, ...d }) => {
-    const c = await staffClass(me, d.classId);
+    rubric: z.string().max(4000).default(""), maxScore: z.coerce.number("Enter the marks available.").int("Use whole marks.").min(1, "Marks must be 1 or more.").max(1000) });
+  return run(r, fd, async ({ assignmentId, rubric: text, ...d }) => {
+    const c = await staffClass(me, d.classId), rubric = readRubric(text);
+    if (!rubric) return { error: "Write each rubric line as a name, then =, then its marks. For example: Clear method = 4" };
+    if (rubric.length) d.maxScore = rubric.reduce((a, x) => a + x.points, 0);
     if (!c || !(await inClass(t.categories, d.categoryId, d.classId))) return DENIED;
-    const set = { ...d, skill: hasMap(c) ? d.skill : null };
+    const set = { ...d, rubric, skill: hasMap(c) ? d.skill : null };
     if (assignmentId) {
-      const mine = and(eq(t.assignments.id, assignmentId), eq(t.assignments.classId, d.classId));
+      const mine = and(eq(t.assignments.id, assignmentId), eq(t.assignments.classId, d.classId)), [old] = await db.select().from(t.assignments).where(mine);
+      if (!old) return DENIED;
       const top = await db.select({ score: t.submissions.score }).from(t.submissions).where(eq(t.submissions.assignmentId, assignmentId));
       if (top.some((x) => (x.score ?? 0) > d.maxScore)) return { error: "Some work already has a higher mark than that." };
+      if (top.some((x) => x.score !== null) && writeRubric(old.rubric) !== writeRubric(rubric)) return { error: "Some work is already marked, so the rubric can't change." };
       return (await db.update(t.assignments).set(set).where(mine).returning()).length ? { ok: "Assignment saved." } : DENIED;
     }
     if (d.dueOn < today()) return { error: "The due date has already passed." };
@@ -203,14 +208,21 @@ export async function submitWork(_: FormState, fd: FormData): Promise<FormState>
 }
 export async function gradeWork(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireUser("admin", "teacher");
-  const r = z.object({ submissionId: id, score: z.coerce.number("Enter a mark.").int("Use whole marks.").min(0), feedback: z.string().trim().max(5000), level: blank(level) });
+  const parts = fd.getAll("part");
+  const r = z.object({ submissionId: id, score: z.coerce.number("Enter a mark.").int("Use whole marks.").min(0).default(0), feedback: z.string().trim().max(5000), level: blank(level) });
   return run(r, fd, async (d) => {
     const [x] = await db.select({ s: t.submissions, a: t.assignments }).from(t.submissions)
       .innerJoin(t.assignments, eq(t.assignments.id, t.submissions.assignmentId)).where(eq(t.submissions.id, d.submissionId));
     if (!x || !(await staffClass(me, x.a.classId))) return DENIED;
+    let points: number[] | null = null;
+    if (x.a.rubric.length) {
+      points = parts.map((p) => (typeof p === "string" && /^\d{1,4}$/.test(p) ? Number(p) : -1));
+      if (points.length !== x.a.rubric.length || x.a.rubric.some((c, i) => points![i]! < 0 || points![i]! > c.points)) return { error: "Give every rubric line a whole mark within its limit." };
+      d.score = points.reduce((a, n) => a + n, 0);
+    } else if (!fd.get("score")) return { error: "Enter a mark." };
     if (d.score > x.a.maxScore) return { error: `The highest mark is ${x.a.maxScore}.` };
     await db.transaction(async (tx) => {
-      await tx.update(t.submissions).set({ score: d.score, feedback: d.feedback || null, gradedAt: new Date() }).where(eq(t.submissions.id, x.s.id));
+      await tx.update(t.submissions).set({ score: d.score, points, feedback: d.feedback || null, gradedAt: new Date() }).where(eq(t.submissions.id, x.s.id));
       if (x.a.skill && d.level !== null) await tx.insert(t.evidence).values({ studentId: x.s.studentId, skill: x.a.skill, level: d.level,
         source: "Marked work", note: `${x.a.title}: ${d.score} out of ${x.a.maxScore}.`, createdBy: me.id });
     });

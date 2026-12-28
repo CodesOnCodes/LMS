@@ -1,3 +1,7 @@
+import { readCsv, writeCsv } from "@/lib/csv";
+import { pesewas } from "@/lib/money";
+import { readPeople } from "@/lib/people-import";
+import { readRubric } from "@/lib/rubric";
 import { describe, expect, it } from "vitest";
 import { answer, newCheck, NOT_SURE, question } from "@/lib/check";
 import { draftReport, firstStep, groups, trace } from "@/lib/gaps";
@@ -70,4 +74,19 @@ describe("overall grade", () => {
     expect(overall([i("a", 10, "h"), i("b", 10, "t")], new Map([["a", 10]]), cats)).toBe(100);
   });
   it("is empty before anything is marked", () => expect(overall([i("a", 10)], new Map(), cats)).toBeNull());
+});
+describe("spreadsheets", () => {
+  it("reads quotes, commas and line breaks inside cells", () => expect(readCsv('\ufeffname,note\r\n"Owusu, Ama","said ""hi""\nagain"\r\n\r\n')).toEqual([["name", "note"], ["Owusu, Ama", 'said "hi"\nagain']]));
+  it("reads what a spreadsheet pastes", () => expect(readCsv("a\tb\n1\t2, 3")).toEqual([["a", "b"], ["1", "2, 3"]]));
+  it("never writes a formula", () => expect(writeCsv([["=1+1", 5]])).toContain(`"'=1+1",5`));
+  it("lists every problem with its line", () => {
+    const { errors } = readPeople("Name,Email,Role,Child email\nA,a@x.com,student,\nB,bad,teacher,\nC,a@x.com,parent,\nD,d@x.com,boss,");
+    expect(errors.map((e) => e.slice(0, 7))).toEqual(["Line 3:", "Line 4:", "Line 5:"]);
+    expect(readPeople("a,b\n1,2").errors[0]).toContain("Missing");
+  });
+});
+it("reads money without rounding", () => expect(["1,250.5", "0.29", "4500", "1.234", "-5", "x", ""].map(pesewas)).toEqual([125050, 29, 450000, null, null, null, null]));
+it("reads rubrics, or refuses unclear ones", () => {
+  expect(readRubric("Method = 4\n\n a = b = 6 ")).toEqual([{ name: "Method", points: 4 }, { name: "a = b", points: 6 }]);
+  expect(["Method", "Method = 0", "= 4"].map(readRubric)).toEqual([null, null, null]);
 });

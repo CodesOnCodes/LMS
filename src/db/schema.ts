@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { Criterion } from "@/lib/rubric";
 import type { CheckState } from "@/lib/check";
 import type { Answers, Marks } from "@/lib/quiz";
 
@@ -64,13 +65,15 @@ const category = () => uuid("category_id").references(() => categories.id, { onD
 export const assignments = pgTable("assignments", {
   id: id(), classId: klass(), categoryId: category(), title: text("title").notNull(), instructions: text("instructions").notNull(),
   skill: text("skill"), dueOn: date("due_on").notNull(), maxScore: integer("max_score").notNull(),
+  // A rubric. When there is one, maxScore is the sum of its points.
+  rubric: jsonb("rubric").$type<Criterion[]>().notNull().default([]),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
 }, (t) => [index().on(t.classId), check("max_score_positive", sql`${t.maxScore} > 0`)]);
 
 export const submissions = pgTable("submissions", {
   id: id(), assignmentId: uuid("assignment_id").notNull().references(() => assignments.id, { onDelete: "cascade" }),
   studentId: user("student_id"), body: text("body").notNull(), submittedAt: at("submitted_at").defaultNow(), // empty when a teacher gave 0 for missing work
-  score: integer("score"), feedback: text("feedback"), gradedAt: at("graded_at"),
+  score: integer("score"), points: jsonb("points").$type<number[]>(), feedback: text("feedback"), gradedAt: at("graded_at"),
 }, (t) => [unique().on(t.assignmentId, t.studentId), index().on(t.studentId)]);
 
 export const attendance = pgTable("attendance", {
@@ -158,3 +161,32 @@ export const files = pgTable("files", {
 }, (t) => [index().on(t.classId), index().on(t.lessonId), index().on(t.submissionId)]);
 // Kept apart so that listing files never loads their contents.
 export const fileData = pgTable("file_data", { fileId: uuid("file_id").primaryKey().references(() => files.id, { onDelete: "cascade" }), data: bytes("data").notNull() });
+
+export const terms = pgTable("terms", { id: id(), schoolId: school(), name: text("name").notNull(), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull() },
+  (t) => [index().on(t.schoolId), check("term_order", sql`${t.startsOn} <= ${t.endsOn}`)]);
+
+// A weekly lesson. Weekday 1 is Monday. Times are "HH:MM", so they sort and compare as text.
+export const slots = pgTable("slots", { id: id(), classId: klass(), weekday: smallint("weekday").notNull(), starts: text("starts").notNull(), ends: text("ends").notNull(), room: text("room").notNull().default("") },
+  (t) => [index().on(t.classId), check("weekday_range", sql`${t.weekday} between 1 and 7`), check("slot_order", sql`${t.starts} < ${t.ends}`)]);
+
+export const polls = pgTable("polls", {
+  id: id(), classId: klass(), question: text("question").notNull(), options: jsonb("options").$type<string[]>().notNull(), closed: boolean("closed").notNull().default(false), createdAt: created(),
+}, (t) => [index().on(t.classId)]);
+export const votes = pgTable("votes", { pollId: uuid("poll_id").notNull().references(() => polls.id, { onDelete: "cascade" }), userId: user("user_id"), choice: smallint("choice").notNull() },
+  (t) => [primaryKey({ columns: [t.pollId, t.userId] })]);
+
+export const merits = pgTable("merits", {
+  id: id(), studentId: user("student_id"), value: text("value").notNull(), note: text("note").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.studentId)]);
+
+// Money is in pesewas, so sums are always exact.
+export const fees = pgTable("fees", {
+  id: id(), schoolId: school(), studentId: user("student_id"), title: text("title").notNull(), amount: integer("amount").notNull(), dueOn: date("due_on").notNull(), createdAt: created(),
+}, (t) => [index().on(t.schoolId), index().on(t.studentId), check("fee_positive", sql`${t.amount} > 0`)]);
+// Payments are never deleted. A mistake is voided, so the record stays complete.
+export const payments = pgTable("payments", {
+  id: id(), feeId: uuid("fee_id").notNull().references(() => fees.id, { onDelete: "restrict" }), amount: integer("amount").notNull(), method: text("method").notNull(),
+  reference: text("reference").notNull().default(""), paidOn: date("paid_on").notNull(), voided: boolean("voided").notNull().default(false),
+  recordedBy: uuid("recorded_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.feeId), check("payment_positive", sql`${t.amount} > 0`)]);

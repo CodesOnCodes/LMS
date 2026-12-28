@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ]);
   return <div className="shell"><div className="side"><i className="edge" /><Link className="brand" href="/home">Nsaa</Link>
     <nav className="nav main" aria-label="Main"><NavLink href="/home" icon="home">Home</NavLink><NavLink href="/calendar" icon="calendar">Calendar</NavLink><NavLink href="/messages" icon="messages" n={m!.n}>Messages</NavLink>
-      {me.role === "admin" && <NavLink href="/people" icon="people">People</NavLink>}{me.role === "student" && <><NavLink href="/check" icon="check">Gap check</NavLink><NavLink href={`/students/${me.id}`} icon="progress">Progress</NavLink></>}</nav>
+      {me.role === "admin" && <NavLink href="/people" icon="people">People</NavLink>}{(me.role === "admin" || me.role === "parent") && <NavLink href="/fees" icon="fees">Fees</NavLink>}{me.role === "student" && <><NavLink href="/check" icon="check">Gap check</NavLink><NavLink href={`/students/${me.id}`} icon="progress">Progress</NavLink></>}</nav>
     <div className="nav foot"><NavLink href="/notices" icon="bell" n={n!.n}>Updates</NavLink><NavLink href="/account" icon="account">Account</NavLink><form action={logout}><button><Glyph name="out" /><span>Sign out</span></button></form></div>
   </div><div>{children}</div></div>;
 }
