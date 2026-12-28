@@ -20,7 +20,7 @@ await db.transaction(async (tx) => {
   // Payments are protected from deletion, so the practice ones go first.
   await tx.delete(t.payments).where(inArray(t.payments.feeId, tx.select({ id: t.fees.id }).from(t.fees).innerJoin(t.schools, eq(t.schools.id, t.fees.schoolId)).where(eq(t.schools.demo, true))));
   await tx.delete(t.schools).where(eq(t.schools.demo, true));
-  const [school] = await tx.insert(t.schools).values({ name: "Sample International School", demo: true }).returning();
+  const [school] = await tx.insert(t.schools).values({ name: "Sample International School", motto: "Every thread matters", demo: true }).returning();
   const person = async (role: "admin" | "teacher" | "student" | "parent", name: string, user: string) =>
     (await tx.insert(t.users).values({ schoolId: school!.id, role, name, email: `${user}@demo.example`, passwordHash, mustChangePassword: false }).returning())[0]!.id;
   await person("admin", "Akosua Admin", "admin");
@@ -62,6 +62,12 @@ await db.transaction(async (tx) => {
   const q0 = await quiz("Number warm-up", plus(-2), {});
   const [w] = await tx.insert(t.questions).values({ quizId: q0, kind: "truefalse", prompt: "7 × 8 = 56", options: ["True", "False"], right: ["0"], points: 10 }).returning();
   await tx.insert(t.attempts).values(ids.slice(0, 14).map((studentId, i) => ({ quizId: q0, studentId, answers: { [w!.id]: [(i + 4) % 5 ? "0" : "1"] }, marks: { [w!.id]: (i + 4) % 5 ? 10 : 0 }, score: (i + 4) % 5 ? 10 : 0, submittedAt: at(5) })));
+  const q2 = await quiz("Friday number fun", plus(4), { published: false });
+  await tx.insert(t.questions).values([
+    { quizId: q2, kind: "choice", prompt: "What is 9 × 7?", options: ["56", "63", "72", "49"], right: ["1"], points: 1, createdAt: at(1) },
+    { quizId: q2, kind: "truefalse", prompt: "A quarter is bigger than a third.", options: ["True", "False"], right: ["1"], points: 1, createdAt: at(2) },
+    { quizId: q2, kind: "choice", prompt: "Which shape has exactly three corners?", options: ["Square", "Circle", "Triangle", "Hexagon"], right: ["2"], points: 1, createdAt: at(3) },
+  ]);
   const [topic] = await tx.insert(t.topics).values({ classId: c!.id, title: "Where do you see fractions at home?", body: "Share one example from your kitchen, a game or a shop.", createdBy: teacher, pinned: true }).returning();
   await tx.insert(t.posts).values([{ topicId: topic!.id, body: "We cut the waakye pot into quarters so everyone got the same.", createdBy: ids[0]!, createdAt: at(1) }, { topicId: topic!.id, body: "Football has two halves!", createdBy: ids[3]!, createdAt: at(2) }]);
   const courses = [c!.id];
@@ -98,6 +104,7 @@ await db.transaction(async (tx) => {
   await tx.insert(t.collectors).values({ studentId: ids[0]!, name: "Afia Owusu", relation: "aunt", phone: "000 000 0000", addedBy: parent });
   await tx.insert(t.pickups).values({ studentId: ids[0]!, day: plus(-1), collector: "Afia Owusu, aunt", recordedBy: teacher, createdAt: new Date(`${plus(-1)}T15:05:00Z`) });
   await tx.insert(t.certificates).values({ studentId: ids[0]!, title: "Times Table Champion", reason: "For practising every night and learning the 8 times table by heart.", createdBy: teacher });
+  await tx.insert(t.checkins).values(ids.slice(1, 13).map((studentId, i) => ({ studentId, day: today(), mood: [4, 3, 4, 3, 2, 4, 3, 4, 1, 3, 4, 3][i]!, note: i === 8 ? "I had an argument with my friend at break." : i === 4 ? "I didn't sleep well." : "", talk: i === 8 })));
   const [aId, bId] = [parent, teacher].sort() as [string, string], [talk] = await tx.insert(t.conversations).values({ schoolId: school!.id, aId, bId }).returning();
   await tx.insert(t.messages).values([{ conversationId: talk!.id, senderId: parent, body: "Good morning. Ama enjoyed the paper folding. What can we practise at home?", readAt: at(5), createdAt: at(1) }, { conversationId: talk!.id, senderId: teacher, body: "Thank you! Fold a sheet in half and then in half again, and ask Ama which parts match.", createdAt: at(2) }]);
   await tx.insert(t.events).values([{ schoolId: school!.id, title: "Open evening", details: "Meet the teachers in the main hall.", day: plus(4), time: "17:30" }, { schoolId: school!.id, classId: c!.id, title: "Maths games day", day: plus(8), time: "10:00" }]);

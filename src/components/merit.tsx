@@ -18,8 +18,8 @@ function Motif({ v }: { v: Value }) {
 }
 export const Swatchlet = ({ v }: { v: Value }) => <svg className="chip" viewBox="0 0 40 40" aria-hidden="true"><Motif v={v} /></svg>;
 /** A child's own cloth. Every merit adds a strip, and bare threads wait for the next ones. */
-export function MeritCloth({ values, name }: { values: Value[]; name: string }) {
-  const last = values.slice(-36), slots = Math.max(12, Math.ceil((last.length + 1) / 6) * 6);
+export function MeritCloth({ values, name, size }: { values: Value[]; name: string; /** Strips in a finished cloth. Without it, the cloth keeps growing. */ size?: number }) {
+  const last = values.slice(-(size ?? 36)), slots = size ?? Math.max(12, Math.ceil((last.length + 1) / 6) * 6);
   return (
     <svg className="merit weave" viewBox={`0 0 ${slots * 40} 240`} preserveAspectRatio="none" role="img" aria-label={`${name}'s cloth has ${values.length} woven ${values.length === 1 ? "strip" : "strips"}`}>
       {Array.from({ length: slots }, (_, x) => {

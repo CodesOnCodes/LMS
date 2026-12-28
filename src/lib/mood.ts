@@ -1,0 +1,2 @@
+export const MOODS = [{ n: 4, name: "Great", mouth: "M8 14c1 2.500 2.500 3.500 4 3.500s3-1 4-3.500z" }, { n: 3, name: "Okay", mouth: "M8.500 14.500c1 1.300 2.200 1.800 3.500 1.800s2.500-.5 3.500-1.800" }, { n: 2, name: "Not great", mouth: "M8.500 15.500h7" }, { n: 1, name: "Upset", mouth: "M8.500 16.500c1-1.300 2.200-1.900 3.500-1.900s2.500.6 3.500 1.900" }] as const;
+export const moodName = (n: number) => MOODS.find((m) => m.n === n)!.name;

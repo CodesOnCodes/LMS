@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClass, postAnnouncement } from "@/app/actions";
 import { Cloth, Cover } from "@/components/cloth";
 import { Form } from "@/components/form";
+import { CheckIn } from "@/components/mood";
 import { Field, Meter, Panel } from "@/components/ui";
 import { db } from "@/db";
 import * as t from "@/db/schema";
@@ -10,16 +11,19 @@ import { isStaff } from "@/lib/access";
 import { agenda, followed } from "@/lib/agenda";
 import { requireUser } from "@/lib/auth";
 import { addDays, showDay, today } from "@/lib/dates";
-
 import { feesFor } from "@/lib/fees";
+import { openGames } from "@/lib/live";
 import { cedis } from "@/lib/money";
+import { schoolOf } from "@/lib/school";
 import { slipsForParent } from "@/lib/slips";
+import { dyeOf } from "@/lib/themes";
 import { slotsFor, weekday } from "@/lib/timetable";
 export default async function Home() {
   const me = await requireUser(), classes = await followed(me), ids = classes.map((c) => c.id), now = today(), staff = isStaff(me);
   const kids = me.role === "parent" ? await db.select({ id: t.users.id, name: t.users.name }).from(t.guardians).innerJoin(t.users, eq(t.users.id, t.guardians.studentId)).where(eq(t.guardians.parentId, me.id)).orderBy(t.users.name) : [];
   const news = await db.select().from(t.announcements).where(and(eq(t.announcements.schoolId, me.schoolId), or(isNull(t.announcements.classId), ids.length ? inArray(t.announcements.classId, ids) : undefined))).orderBy(desc(t.announcements.createdAt)).limit(8);
-  const [school] = await db.select().from(t.schools).where(eq(t.schools.id, me.schoolId));
+  const school = await schoolOf(me.schoolId), games = me.role === "parent" ? [] : await openGames(me.role === "admin" ? [] : ids);
+  const [mood] = me.role === "student" ? await db.select().from(t.checkins).where(and(eq(t.checkins.studentId, me.id), eq(t.checkins.day, now))) : [];
   const marking = staff && ids.length ? [
     ...(await db.select({ id: t.assignments.id, title: t.assignments.title, n: count() }).from(t.submissions).innerJoin(t.assignments, eq(t.assignments.id, t.submissions.assignmentId)).where(and(inArray(t.assignments.classId, ids), isNull(t.submissions.gradedAt))).groupBy(t.assignments.id)).map((x) => ({ ...x, href: `/assignments/${x.id}` })),
     ...(await db.select({ id: t.quizzes.id, title: t.quizzes.title, n: count() }).from(t.attempts).innerJoin(t.quizzes, eq(t.quizzes.id, t.attempts.quizId)).where(and(inArray(t.quizzes.classId, ids), isNotNull(t.attempts.submittedAt), isNull(t.attempts.score))).groupBy(t.quizzes.id)).map((x) => ({ ...x, href: `/quizzes/${x.id}` })),
@@ -35,15 +39,17 @@ export default async function Home() {
   const unsigned = me.role === "parent" ? (await slipsForParent(me)).filter((x) => !x.answer && x.slip.dueOn >= now) : [];
   const meets = me.role === "parent" || me.role === "teacher" ? (await db.select().from(t.meetings).where(and(eq(me.role === "parent" ? t.meetings.parentId : t.meetings.teacherId, me.id), isNotNull(t.meetings.parentId), gte(t.meetings.day, now))).orderBy(t.meetings.day, t.meetings.starts).limit(4)) : [];
   const practise = student ? (await db.select({ id: t.decks.id, title: t.decks.title, due: t.boxes.dueOn }).from(t.cards).innerJoin(t.decks, eq(t.decks.id, t.cards.deckId)).leftJoin(t.boxes, and(eq(t.boxes.cardId, t.cards.id), eq(t.boxes.studentId, me.id))).where(inArray(t.decks.classId, ids))).filter((x) => !x.due || x.due <= now) : [];
-  const around = [["Timetable", "/timetable"], ["Clubs", "/clubs"], ["Library", "/library"], ...(me.role === "student" ? [] : [["Meetings", "/meetings"], ["Slips", "/slips"], ["Pick-up", "/pickup"]])] as [string, string][];
+  const around = [["Timetable", "/timetable"], ["Clubs", "/clubs"], ["Library", "/library"], ...(me.role === "student" ? [] : [["Meetings", "/meetings"], ["Slips", "/slips"], ["Pick-up", "/pickup"]]), ...(staff ? [["Check-ins", "/checkins"], ["Needs a hand", "/watch"]] : []), ...(me.role === "admin" ? [["Overview", "/overview"], ["School look", "/school"]] : [])] as [string, string][];
   const waiting = marking.reduce((a, m) => a + m.n, 0), hour = new Date().getUTCHours(), hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const line = me.role === "parent" ? "Here is how your family is doing at school." : student ? (todo.length ? `You have ${todo.length} ${todo.length > 1 ? "pieces" : "piece"} of work to do.` : "You're all caught up. Enjoy it.") : waiting ? `${waiting} ${waiting > 1 ? "pieces" : "piece"} of work ${waiting > 1 ? "are" : "is"} waiting to be marked.` : "Nothing is waiting to be marked.";
-  return <><div className="hero"><div className="art"><Cloth seed={me.schoolId} /></div><div className="w"><span>{school!.name}</span><h1>{hello}, {me.name}</h1><p>{line}</p></div></div>
+  return <><div className="hero"><div className="art"><Cloth seed={me.schoolId} dye={dyeOf(school.dye)} /></div><div className="w"><span>{school.name}{school.motto && `. ${school.motto}`}</span><h1>{hello}, {me.name}</h1><p>{line}</p></div></div>
     <main className="w" style={{ paddingTop: 34 }}>
+    {games.map((g) => <Link key={g.id} className="now-live" href={`/live/${g.id}`}><span><b>Live quiz: {g.title}</b>{classes.find((c) => c.id === g.classId)?.subject}</span><em>{staff ? "Open" : "Join"}</em></Link>)}
     {me.role === "parent" ? <Panel title="Your children">{kids.length ? <ul className="list">{kids.map((k) => <li key={k.id} className="row between"><h3>{k.name}</h3><Link className="b" href={`/students/${k.id}`}>See progress</Link></li>)}</ul> : <p>No child is linked to your account yet. Please contact the school.</p>}</Panel>
     : <><h2>{me.role === "admin" ? "Courses" : "Your courses"}</h2>{classes.length ? <ul className="cards">{classes.map((c) => { const ls = lessons.filter((l) => l.c === c.id), done = ls.filter((l) => l.done).length; return <li key={c.id}><Link className="card" href={`/classes/${c.id}`}><Cover id={c.id} subject={c.subject} /><div><h3>{c.subject}</h3><span className="soft">{c.name}</span>{ls.length > 0 && <><Meter value={(100 * done) / ls.length} label="Lessons done" /><span className="soft sm">{done} of {ls.length} lessons done</span></>}</div></Link></li>; })}</ul> : <p className="soft">No courses yet.</p>}</>}
     <nav className="around" aria-label="Around school">{around.map(([n, h]) => <Link key={h} className="b o s" href={h}>{n}</Link>)}</nav>
     <div className="two"><div className="col">
+      {me.role === "student" && <CheckIn today={mood} />}
       {unsigned.length > 0 && <Panel title="Waiting for your answer"><ul className="list">{unsigned.map(({ slip, kid }) => <li key={slip.id + kid.id} className="row between"><Link href="/slips"><b>{slip.title}</b></Link><span className="soft">{kid.name}, by {showDay(slip.dueOn)}</span></li>)}</ul></Panel>}
       {owed.length > 0 && <Panel title="School fees"><ul className="list">{owed.map((f) => <li key={f.id} className="row between"><Link href={`/fees/${f.id}`}><b>{f.title}</b></Link><span className={f.state === "Overdue" ? "bad" : "soft"}>{cedis(f.left)}, {f.state === "Overdue" ? "was due" : "due"} {showDay(f.dueOn)}</span></li>)}</ul></Panel>}
       {todo.length > 0 && <Panel title="To do"><ul className="list">{todo.map((a) => <li key={a.id} className="row between"><Link href={a.href}><b>{a.title}</b></Link><span className={a.dueOn < now ? "bad" : "soft"}>{a.dueOn < now ? "Was due" : "Due"} {showDay(a.dueOn)}</span></li>)}</ul></Panel>}

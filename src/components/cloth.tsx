@@ -13,8 +13,8 @@ const steps = (fill: string, n: number) => { // a stepped diamond, the way a loo
 // Common subjects keep one set of colours in every grade. Others get theirs from the seed.
 const SUBJECTS = ["english", "maths", "science", "french", "history", "geography"];
 /** A woven strip cloth drawn from a seed. The same seed always gives the same cloth. */
-export function Cloth({ seed, subject = "" }: { seed: string; subject?: string }) {
-  const s = SUBJECTS.indexOf(subject.trim().toLowerCase()), h = hash(seed), [ground, main, accent, light] = DYES[s < 0 ? h % DYES.length : s]!, k = `k${h.toString(36)}${s + 1}`, alt = (h >>> 5) % 3, n = 4 + ((h >>> 9) % 2);
+export function Cloth({ seed, subject = "", dye }: { seed: string; subject?: string; /** A school's own colours. */ dye?: readonly [string, string, string, string] }) {
+  const s = SUBJECTS.indexOf(subject.trim().toLowerCase()), h = hash(seed), [ground, main, accent, light] = dye ?? DYES[s < 0 ? h % DYES.length : s]!, k = `k${h.toString(36)}${s + 1}${dye ? dye[0].slice(1) : ""}`, alt = (h >>> 5) % 3, n = 4 + ((h >>> 9) % 2);
   return (
     <svg className="cloth weave" viewBox="0 0 480 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>

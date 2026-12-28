@@ -1,3 +1,5 @@
+import { msLeft, next, phaseNow, playable, podium } from "@/lib/live-rules";
+import { dyeOf, isDye, themeCss, THEMES } from "@/lib/themes";
 import { nextBox, readCards } from "@/lib/cards";
 import { begun, splitTimes } from "@/lib/times";
 import { reasons } from "@/lib/watch";
@@ -114,5 +116,31 @@ describe("flashcards", () => {
   it("reads one card a line, and refuses unclear ones", () => {
     expect(readCards("7 × 8 = 56\n\n x = y = z ")).toEqual([{ front: "7 × 8", back: "56" }, { front: "x", back: "y = z" }]);
     expect(["", "no answer", "a =", " = b"].map(readCards)).toEqual([null, null, null, null]);
+  });
+});
+describe("live quiz rules", () => {
+  const g = { phase: "ask" as const, place: 0, askedAt: new Date(1000), seconds: 30, questions: [{ prompt: "a", options: ["x", "y"], right: 0 }, { prompt: "b", options: ["x", "y"], right: 1 }] };
+  it("closes a question when its time is up, and never skips one", () => {
+    expect([phaseNow(g, 30_999), phaseNow(g, 31_000)]).toEqual(["ask", "show"]);
+    expect(msLeft(g, 11_000)).toBe(20_000);
+    expect(next(g, 2000)).toEqual({ phase: "show", place: 0 });
+    expect(next(g, 40_000)).toEqual({ phase: "ask", place: 1 });
+    expect(next({ ...g, place: 1, phase: "show" })).toEqual({ phase: "over", place: 1 });
+    expect(next({ ...g, place: -1, phase: "lobby" })).toEqual({ phase: "ask", place: 0 });
+  });
+  it("keeps only single-tap questions, and shares a place between equal scores", () => {
+    expect(playable([{ kind: "choice", prompt: "p", options: ["1", "2"], right: ["1"] }, { kind: "choice", prompt: "p", options: ["1", "2"], right: ["0", "1"] }, { kind: "short", prompt: "p", options: [], right: ["1"] }])).toEqual([{ prompt: "p", options: ["1", "2"], right: 1 }]);
+    expect(podium([["a", 1], ["b", 3], ["c", 3], ["d", 0], ["e", 2]].map(([name, score]) => ({ name: String(name), score: Number(score) })))).toEqual([{ rank: 1, score: 3, names: ["b", "c"] }, { rank: 2, score: 2, names: ["e"] }, { rank: 3, score: 1, names: ["a"] }]);
+  });
+});
+describe("school colours", () => {
+  const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+  it("stay easy to read in every set", () => {
+    for (const [k, d] of Object.entries(THEMES)) for (const [a, b] of [["#ffffff", d.ground], [d.ground, d.bright], [d.ground, d.pale], [d.link[0], "#ffffff"], [d.link[1], "#210c19"]] as const) expect(contrast(a, b), `${k} ${a} on ${b}`).toBeGreaterThan(4.5);
+  });
+  it("never put anything unknown in the stylesheet", () => {
+    expect([isDye("</style>"), isDye("toString")]).toEqual([false, false]);
+    expect(themeCss("</style><script>")).toBe(themeCss("plum")); expect(dyeOf("x")).toEqual(dyeOf("plum"));
   });
 });

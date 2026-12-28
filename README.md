@@ -6,9 +6,9 @@ A learning management system for international schools that shows where each chi
 
 | Who | Can |
 | --- | --- |
-| Administrator | Add people one by one or from a spreadsheet, add courses, set terms and the timetable, bill school fees and record payments, send permission slips to the whole school, run clubs and the library, link parents to children, reset passwords, post to the whole school, and do anything a teacher can |
-| Teacher | Build units and lessons, share files, set and mark assignments (with rubrics) and quizzes, run polls, praise children with merits, send permission slips, open times for parents to book, see which children need a hand and why, make flashcards, lend books, check who may collect a child, award printable certificates, weigh and export grades, lead discussions, take attendance, use the gap map, write and approve report comments |
-| Student | Follow lessons, hand in text and files, take timed quizzes, see grades, progress and their timetable, vote in polls, watch their own cloth grow with each merit, keep a showcase of their best work, practise flashcards that come back when they are hard, save lessons to read without internet, join discussions, message their teachers, take the fractions gap check |
+| Administrator | Add people one by one or from a spreadsheet, add courses, set terms and the timetable, bill school fees and record payments, send permission slips to the whole school, run clubs and the library, see the whole school on one page, give the school its own name, crest, motto and colours, copy a course for a new class or year, link parents to children, reset passwords, post to the whole school, and do anything a teacher can |
+| Teacher | Build units and lessons, share files, set and mark assignments (with rubrics) and quizzes, run polls, praise children with merits, send permission slips, open times for parents to book, see which children need a hand and why, make flashcards, play a quiz live with the whole class, read daily check-ins, lend books, check who may collect a child, award printable certificates, weigh and export grades, lead discussions, take attendance, use the gap map, write and approve report comments |
+| Student | Follow lessons, hand in text and files, take timed quizzes, see grades, progress and their timetable, vote in polls, watch their own cloth and their class's cloth grow with each merit, join live quizzes from a phone, say how they feel each day or ask to talk to an adult, keep a showcase of their best work, practise flashcards that come back when they are hard, save lessons to read without internet, join discussions, message their teachers, take the fractions gap check |
 | Parent | See their own children's grades, skills, marks, attendance, merits, term report cards and school fees, sign permission slips, book meetings, report absences, choose who may collect their child, sign up for clubs, follow the calendar, and message teachers and the office |
 
 The gap map covers Maths in Grades 4 to 6. Other subjects and grades have everything else.
@@ -57,13 +57,15 @@ For a real school, use paid plans with database backups, remove `DEMO_PASSWORD`,
 ## Where things are
 
 - `src/lib/access.ts` decides who may see a class or a child. Every page and action must go through it.
-- `src/app/actions.ts`, `course-actions.ts`, `school-actions.ts`, `family-actions.ts` and `life-actions.ts` hold every change to data.
+- `src/app/actions.ts`, `course-actions.ts`, `school-actions.ts`, `family-actions.ts`, `life-actions.ts`, `live-actions.ts` and `care-actions.ts` hold every change to data.
 - `src/lib/contacts.ts` decides who may message whom.
 - `src/lib/quiz.ts` and `grades.ts` hold quiz marking and the overall grade.
 - `src/components/cloth.tsx` weaves each course's cover from its id.
 - `src/lib/skills.ts`, `gaps.ts` and `check.ts` hold the skills, the gap logic and the gap check.
 - `src/components/merit.tsx` weaves a child's cloth, one strip for each merit.
 - `src/lib/watch.ts` holds the rules for who needs a hand. Families and students never see that list.
+- `src/lib/live.ts` decides what each person sees in a live quiz. Phones ask for news about once a second, so it needs no extra server. The right answer is never sent until a question closes, and a quiz still open for marks can't be played.
+- `src/lib/themes.ts` holds the colour sets a school can choose from. A test checks that each is easy to read.
 - `src/lib/pickup.ts` decides who may collect a child. Linked parents always may, so remove the link if a court or the family says otherwise.
 - `public/sw.js` and `public/offline.html` show saved lessons without internet. Only lesson text is kept on the device, and signing out clears it.
 - `src/lib/slips.ts` decides who a permission slip is for.
@@ -76,6 +78,7 @@ For a real school, use paid plans with database backups, remove `DEMO_PASSWORD`,
 - Host it with HTTPS and daily database backups, and test a restore.
 - Register with Ghana's Data Protection Commission, and agree a privacy notice, parental consent and how long records are kept.
 - Ask a lawyer whether a typed name is enough for the permissions the school needs.
+- Agree who reads the daily check-ins, how often, and what they do if a child may be at risk. Link it to the school's child protection policy.
 - Agree the pick-up routine with the school, including what staff do when the site is down.
 - Get an independent security review.
 

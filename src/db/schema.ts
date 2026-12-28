@@ -3,6 +3,7 @@ import { boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTabl
 import type { Criterion } from "@/lib/rubric";
 import type { CheckState } from "@/lib/check";
 import type { Answers, Marks } from "@/lib/quiz";
+import type { LiveQuestion } from "@/lib/live-rules";
 
 export const role = pgEnum("role", ["admin", "teacher", "student", "parent"]);
 export const presence = pgEnum("presence", ["present", "late", "absent", "excused"]);
@@ -11,7 +12,9 @@ const id = () => uuid("id").primaryKey().defaultRandom();
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const created = () => at("created_at").notNull().defaultNow();
 
-export const schools = pgTable("schools", { id: id(), name: text("name").notNull(),
+export const schools = pgTable("schools", { id: id(), name: text("name").notNull(), motto: text("motto").notNull().default(""),
+  // One of the names in lib/themes.ts.
+  dye: text("dye").notNull().default("plum"),
   // A practice school of made-up people. It is wiped and rebuilt every time the practice site starts.
   demo: boolean("demo").notNull().default(false), createdAt: created() });
 const school = () => uuid("school_id").notNull().references(() => schools.id, { onDelete: "cascade" });
@@ -252,3 +255,23 @@ export const pickups = pgTable("pickups", {
 
 export const certificates = pgTable("certificates", { id: id(), studentId: user("student_id"), title: text("title").notNull(), reason: text("reason").notNull(), createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created() },
   (t) => [index().on(t.studentId)]);
+
+// Kept apart from schools so that no page loads the picture by accident.
+export const crests = pgTable("crests", { schoolId: uuid("school_id").primaryKey().references(() => schools.id, { onDelete: "cascade" }), type: text("type").notNull(), data: bytes("data").notNull(), updatedAt: at("updated_at").notNull().defaultNow() });
+
+// A quiz the class plays together. It keeps its own copy of the questions, so later edits can't change a game.
+export const games = pgTable("games", {
+  id: id(), classId: klass(), title: text("title").notNull(), questions: jsonb("questions").$type<LiveQuestion[]>().notNull(), seconds: integer("seconds").notNull(),
+  phase: text("phase").$type<"lobby" | "ask" | "show" | "over">().notNull().default("lobby"), place: integer("place").notNull().default(-1), askedAt: at("asked_at"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.classId), check("game_phase", sql`${t.phase} in ('lobby','ask','show','over')`)]);
+const game = () => uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" });
+export const players = pgTable("players", { gameId: game(), studentId: user("student_id") }, (t) => [primaryKey({ columns: [t.gameId, t.studentId] })]);
+export const taps = pgTable("taps", { gameId: game(), studentId: user("student_id"), place: integer("place").notNull(), choice: smallint("choice").notNull() },
+  (t) => [primaryKey({ columns: [t.gameId, t.studentId, t.place] })]);
+
+// How a child says they feel today. Only their teachers and the office may see it, never classmates or parents.
+export const checkins = pgTable("checkins", {
+  studentId: user("student_id"), day: date("day").notNull(), mood: smallint("mood").notNull(), note: text("note").notNull().default(""), talk: boolean("talk").notNull().default(false),
+  seenBy: uuid("seen_by").references(() => users.id, { onDelete: "set null" }), seenAt: at("seen_at"), createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.studentId, t.day] }), index().on(t.day), check("mood_range", sql`${t.mood} between 1 and 4`)]);
