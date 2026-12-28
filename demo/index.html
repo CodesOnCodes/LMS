@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Nsaa gap map demo</title>
+<meta name="claude:search" content="Interactive product demo of a maths gap finder for schools. A class appears as a woven cloth where open threads are learning gaps. Teachers trace a gap to its cause and plan groups, try an adaptive fractions check, edit a report comment and preview a parent update in three languages. Cobalt, pink and vermilion. Also: learning map, LMS prototype, diagnostic assessment.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gabarito:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11121f);--ink:light-dark(#14163a,#f1f1fb);--soft:light-dark(#50536f,#b4b7d3);--panel:light-dark(#fff,#1b1d33);--line:light-dark(#d9dbea,#383b5c);--band:light-dark(#2340c9,#1b2e94);--blue:light-dark(#2340c9,#7e96ff);--blue2:light-dark(#4964e6,#5f79ea);--pink:light-dark(#f58fb0,#e885a8);--wash:light-dark(#ffe3ec,#3d2136);--red:light-dark(#d4330f,#ff7a5c);--btn:light-dark(#2340c9,#3f5be0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand{font-family:Gabarito,Figtree,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,48px);max-width:32ch}h2{font-size:26px}h3{font-size:19px}p{margin:0;max-width:66ch}
+button,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{background:var(--band);color:#fff;padding-bottom:120px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding-block:14px}
+.brand{font-size:26px;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{color:#fff;text-decoration:none;padding:10px 14px;min-height:44px;border-radius:8px;font-weight:600}
+nav a[aria-current]{background:#fff;color:#2340c9}
+.head{padding-block:clamp(18px,3vw,36px) 26px;display:grid;gap:12px}
+.head p{color:#e3e8ff}
+main.w{margin-top:-120px;position:relative;padding-bottom:48px}
+.two{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:20px;align-items:start}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,24px);display:grid;gap:16px}
+.r{display:grid;grid-template-columns:minmax(84px,150px) repeat(12,minmax(0,1fr));gap:2px;margin-bottom:2px}
+.r>button{border:0;background:none;padding:0}
+.r .n{text-align:left;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:29px}
+.r .n:hover{text-decoration:underline}
+.hd{align-items:end}.hd button{height:178px;display:flex;align-items:center;justify-content:flex-start;writing-mode:vertical-rl;transform:rotate(180deg);font-size:14px;line-height:1.1;padding:8px 0;border-radius:6px;color:var(--soft)}
+.hd button:hover{color:var(--ink)}.hd button[aria-pressed=true]{background:var(--btn);color:#fff;font-weight:700}
+.c{border-radius:3px;cursor:pointer;min-height:29px}
+.s2{background:repeating-conic-gradient(var(--blue) 0 25%,var(--blue2) 0 50%) 0 0/10px 10px}
+.s1{background:repeating-conic-gradient(var(--pink) 0 25%,var(--wash) 0 50%) 0 0/10px 10px}
+.s0{background:repeating-linear-gradient(90deg,transparent 0 3px,var(--red) 0 5px,transparent 0 7px)}
+.sx{border:1px dashed var(--line)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft)}.key span{display:flex;gap:7px;align-items:center}.key i{width:26px;height:18px;min-height:0}
+.b{border:0;border-radius:9px;background:var(--btn);color:#fff;font-weight:700;padding:10px 18px;min-height:44px}
+.b.o{background:none;color:var(--ink);border:1.5px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.g{display:grid;gap:9px;padding-top:16px;border-top:1px solid var(--line)}.g:first-of-type{border:0;padding-top:0}
+.soft{color:var(--soft)}.sm{font-size:14px}
+select{min-height:44px;font-size:16px;border-radius:9px;border:1.5px solid var(--line);background:var(--panel);padding:8px 12px}
+header select{background:#fff;color:#14163a;border:0;font-weight:600}
+textarea{width:100%;min-height:170px;font-size:16px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);padding:12px;resize:vertical}
+.path{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;list-style:none;margin:0;padding:0}
+.path li{display:grid;gap:7px;align-content:start}.path i{display:block;height:84px;border-radius:8px}
+.path .root i{outline:3px solid var(--red);outline-offset:3px}
+.bar{display:flex;height:64px;border:2px solid var(--ink);border-radius:8px;overflow:hidden}.bar i{flex:1;border-right:2px solid var(--ink)}.bar i:last-child{border:0}.bar .on{background:var(--pink)}
+.f{display:inline-grid;text-align:center;line-height:1.1;vertical-align:middle;margin-inline:.15em}.f b:first-child{border-bottom:2px solid;padding:0 .2em .08em}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.opts button{min-height:104px;font-size:28px;font-weight:700;border-radius:14px;border:2px solid var(--blue);background:var(--panel)}
+.opts button:hover{background:var(--wash)}
+.ask{font:700 clamp(24px,3.4vw,34px)/1.35 Gabarito,sans-serif}
+.phone{max-width:390px;width:100%;margin:auto;border:9px solid #14163a;border-radius:38px;background:var(--wash);padding:26px 16px 30px;display:grid;gap:12px}
+.msg{background:var(--panel);border-radius:14px;padding:14px 16px;display:grid;gap:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg [aria-pressed=true]{background:var(--btn);color:#fff;border-color:transparent}
+footer{border-top:1px solid var(--line);padding-block:20px;color:var(--soft);font-size:14px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.r{grid-template-columns:78px repeat(12,minmax(0,1fr));gap:1px}.r .n{font-size:14px}.top{gap:4px}nav a{padding:10px 8px;font-size:15px}.p{padding:14px 10px}.hd button{font-size:13px}}
+</style></head><body>
+<header><div class="w"><div class="top"><span class="brand">Nsaa</span><nav id="nav" aria-label="Views"></nav></div><div class="head" id="head"></div></div></header>
+<main class="w" id="main"></main>
+<footer><div class="w row"><span>Demo with made-up children and results. Nsaa is a working name: a handwoven cloth, and an Adinkra symbol of excellence.</span><button class="b o" id="reset">Reset demo</button></div></footer>
+<script>{
+// name, needs, evidence of the gap, group activity, home activity [en,fr,zh], name [fr,zh]
+const K=[
+["Place value",[],"Read 40,305 as “four thousand, three hundred and five”.","Build five-digit numbers with place value counters, then swap one digit and say what changed.",["Read the big numbers on receipts and signs aloud together.","Lisez ensemble à voix haute les grands nombres sur les reçus et les panneaux.","一起大声读出收据和招牌上的大数字。"],["la valeur de position","数位"]],
+["Times tables",[],"Counted on in ones to find 7 × 8.","Use known facts to reach new ones: from 7 × 4, double to get 7 × 8.",["Ask three times-table questions on the way to school.","Posez trois questions de tables de multiplication sur le chemin de l'école.","上学路上问三道乘法口诀题。"],["les tables de multiplication","乘法口诀"]],
+["Long multiplication",[0,1],"Worked out 34 × 12 as 34 × 1 plus 34 × 2.","Split 34 × 12 into 34 × 10 and 34 × 2 on a grid before using columns.",["Work out the cost of 12 of the same item at the shop.","Calculez le prix de 12 articles identiques au magasin.","在商店里算一算12件相同商品的总价。"],["la multiplication posée","多位数乘法"]],
+["Division",[1],"Left out the remainder in 47 ÷ 5.","Share 47 counters into fives. Record the groups and what is left over.",["Share a bowl of nuts equally and talk about what is left over.","Partagez un bol de noix en parts égales et parlez de ce qui reste.","把一碗坚果平均分开，说说还剩多少。"],["la division","除法"]],
+["Parts of a whole",[],"Said 1/5 is bigger than 1/3 “because 5 is bigger”.","Fold equal strips into thirds and fifths, then compare one part of each.",["Cut one fruit into 3 equal parts and another into 5. Which piece is bigger?","Coupez un fruit en 3 parts égales et un autre en 5. Quelle part est la plus grande ?","把一个水果平均切成3份，另一个切成5份。哪一块更大？"],["les parts d'un tout","整体的一部分"]],
+["Equivalent fractions",[4],"Did not see that 1/2 and 3/6 are the same amount.","Fold paper strips to show 1/2, 2/4 and 3/6. Line them up and explain why they match.",["Fold a sheet of paper in half, then in half again. Show that 1/2 and 2/4 are the same.","Pliez une feuille en deux, puis encore en deux. Montrez que 1/2 et 2/4 sont pareils.","把一张纸对折，再对折。看看1/2和2/4是一样大的。"],["les fractions équivalentes","等值分数"]],
+["Adding fractions",[5],"Wrote 1/2 + 1/4 = 2/6, adding the tops and the bottoms.","Use fraction strips to make both parts the same size before adding.",["Pour half a cup and then a quarter cup of water. How full is the cup?","Versez une demi-tasse puis un quart de tasse d'eau. La tasse est remplie à combien ?","先倒半杯水，再倒四分之一杯。现在杯子有多满？"],["l'addition de fractions","分数加法"]],
+["Decimals and percentages",[5],"Matched 1/4 with 0.4.","Shade the same amount on a hundred square as a fraction, decimal and percentage.",["Find a percentage on a food packet and say it as a fraction.","Trouvez un pourcentage sur un emballage et dites-le en fraction.","在食品包装上找一个百分数，并用分数说出来。"],["les décimaux et les pourcentages","小数和百分数"]],
+["Angles",[],"Called a 120° angle acute.","Sort classroom angles into smaller than, equal to or larger than a square corner.",["Find three angles at home that are bigger than the corner of a book.","Trouvez à la maison trois angles plus grands que le coin d'un livre.","在家里找三个比书角更大的角。"],["les angles","角"]],
+["Area and perimeter",[1],"Added the sides when asked for the area.","Build rectangles from 12 tiles. Compare the edge with the space inside.",["Measure a table together. Find the distance around it, then the space on top.","Mesurez une table ensemble. Trouvez son contour, puis sa surface.","一起量一张桌子，先算周长，再算面积。"],["l'aire et le périmètre","面积和周长"]],
+["Reading graphs",[],"Read each line on the scale as 1 instead of 5.","Label the missing marks on three different scales before reading any values.",["Look at a weather chart together and ask two questions about it.","Regardez ensemble un graphique météo et posez deux questions.","一起看天气图表，并提出两个问题。"],["la lecture de graphiques","读图表"]],
+["Averages",[3],"Found the total but did not divide to get the mean.","Level towers of cubes so each is the same height, then link this to total ÷ number.",["Find the average age of the people at home.","Calculez l'âge moyen des personnes à la maison.","算一算家里人的平均年龄。"],["les moyennes","平均数"]]
+];
+const START=[["Ama Owusu","222220012222"],["Daniel Mensah","222222222222"],["Priya Nair","222222212222"],["Kofi Asante","210121112121"],["Chidera Obi","222220002222"],["Lucas Meyer","222122222221"],["Zainab Bello","222221012222"],["Nana Yaw Boateng","122222221212"],["Mei Lin","222222222222"],["Yasmine Diallo","221210012221"],["Ethan Clarke","222222112122"],["Efua Quaye","222220112122"],["Omar Farouk","202112212022"],["Abena Sarpong","222222222212"],["Tobias Adjei","222221112222"],["Grace Tetteh","212222022222"],["Leila Haddad","xxxxxxxxxxxx"]];
+const NEW=16;
+// skill -> two questions: prompt, bars, options, right index, why a wrong option matters
+const Q={
+4:[["What fraction of the bar is shaded?",[[3,5]],["3/2","3/5","2/5"],1,{0:"compared shaded parts with unshaded parts",2:"counted the unshaded parts"}],["Which is bigger?",[],["1/5","1/3","The same"],1,{0:"thought a bigger bottom number means a bigger fraction"}]],
+5:[["Which is the same amount as 1/2 ?",[[1,2]],["1/4","2/3","3/6"],2,{}],["Which is the same amount as 2/3 ?",[[2,3]],["4/6","3/4","2/6"],0,{1:"added 1 to the top and bottom",2:"changed only the bottom number"}]],
+6:[["What is 1/2 + 1/4 ?",[[1,2],[1,4]],["2/6","3/4","2/4"],1,{0:"added the tops and the bottoms"}],["What is 2/3 + 1/6 ?",[[2,3],[1,6]],["3/9","3/6","5/6"],2,{0:"added the tops and the bottoms",1:"added the tops without making equal parts"}]],
+7:[["Which is the same as 3/4 ?",[[3,4]],["34%","75%","43%"],1,{0:"read the digits 3 and 4 as 34%"}],["Which is the same as 0.2 ?",[],["1/2","2/1","1/5"],2,{0:"read 0.2 as one over two"}]]};
+const fresh=()=>({rows:START.map(r=>r[1]),skill:6,kid:0,plan:{},rep:{},ok:{},sent:{},lang:0,chk:null,done:null});
+let S=fresh();
+const $=i=>document.getElementById(i),nm=i=>START[i][0],
+first=i=>nm(i).startsWith("Nana Yaw")?"Nana Yaw":nm(i).split(" ")[0],
+st=(i,s)=>S.rows[i][s],weak=(i,s)=>st(i,s)==="0"||st(i,s)==="1",
+low=s=>K[s][0].toLowerCase(),
+trace=(i,s)=>{const p=K[s][1].find(q=>weak(i,q));return p===undefined?s:trace(i,p)},
+fx=t=>t.replace(/(\d+)\/(\d+)/g,'<span class="f" role="img" aria-label="$1 over $2"><b>$1</b><b>$2</b></span>'),
+WORD={2:"Secure",1:"Shaky",0:"Gap",x:"Not checked"},
+kids=()=>START.map((_,i)=>i),
+list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+// first thing to teach: the root that blocks the most other weak skills
+const root=i=>{const c={};K.forEach((_,s)=>{if(weak(i,s)){const r=trace(i,s);c[r]=(c[r]||0)+1+(st(i,r)==="0"?.5:0)}});const e=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return e?+e[0]:null};
+const V=[["class","Class map"],["child","Child"],["check","Gap check"],["parent","Parents"]];
+const view=()=>V.some(v=>"#"+v[0]===location.hash)?location.hash.slice(1):"class";
+const picker=()=>`<label class="row">Child <select id="kid">${kids().map(i=>`<option value="${i}"${i===S.kid?" selected":""}>${nm(i)}</option>`).join("")}</select></label>`;
+const empty=i=>[`${nm(i)} joined this week`,`<section class="p"><h2>No evidence yet</h2><p>Run the gap check and ${first(i)}'s first results will appear here and on the class map.</p><div><a class="b" style="display:inline-block;text-decoration:none" href="#check">Start the gap check</a></div></section>`];
+
+const views={
+class(){
+ const s=S.skill,w=kids().filter(i=>weak(i,s)),g={};w.forEach(i=>(g[trace(i,s)]??=[]).push(i));
+ const gs=Object.entries(g).sort((a,b)=>b[1].length-a[1].length),dee=gs.find(e=>+e[0]!==s);
+ const h=!w.length?`No gaps showing in ${low(s)}`:dee?`${w.length} children struggle with ${low(s)}. For ${dee[1].length}, the cause is ${low(dee[0])}.`:`${w.length} ${w.length>1?"children need":"child needs"} help with ${low(s)}`;
+ return[`<h1>${h}</h1><p>Grade 5 Blue, maths. Each row is a child and each column a skill. Where the cloth is open, there is a gap.</p>`,
+ `<div class="two"><section class="p" aria-label="Class map"><div><div class="r hd"><span></span>${K.map((k,j)=>`<button id="k${j}" data-skill="${j}" aria-pressed="${j===s}">${k[0]}</button>`).join("")}</div>
+ ${kids().map(i=>`<div class="r"><button class="n" id="n${i}" data-kid="${i}" aria-label="${nm(i)}. ${K.map((k,j)=>k[0]+": "+WORD[st(i,j)]).join(", ")}">${nm(i)}</button>${K.map((k,j)=>`<span class="c s${st(i,j)}" data-skill="${j}" title="${nm(i)}, ${k[0]}: ${WORD[st(i,j)]}"></span>`).join("")}</div>`).join("")}</div>
+ <div class="key">${["2","1","0","x"].map(x=>`<span><i class="c s${x}"></i>${WORD[x]}</span>`).join("")}<span>Choose a skill or a child's name</span></div></section>
+ <section class="p"><h2>${K[s][0]}</h2>${gs.length?gs.map(([r,a])=>{const id=s+"-"+r;return`<div class="g"><h3>${+r===s?"Teach this skill directly":"Go back to "+low(r)}</h3><p><b>${list(a.map(first))}</b></p><p>${fx(K[r][3])}</p><div class="row">${S.plan[id]?`<b>Added to this week's plan</b><button class="b o" id="pl${id}" data-plan="${id}">Undo</button>`:`<button class="b" id="pl${id}" data-plan="${id}">Plan this ${a.length>1?"group":"session"}</button>`}</div></div>`}).join(""):"<p>Every child checked so far is secure here.</p>"}
+ <p class="soft sm">Suggestions only. The teacher decides what is taught.</p></section></div>`]},
+child(){
+ const i=S.kid,n=first(i);if(!/[012]/.test(S.rows[i])){const e=empty(i);return[`<h1>${e[0]}</h1>${picker()}`,e[1]]}
+ const r=root(i),bl=r===null?[]:K.map((_,j)=>j).filter(j=>j!==r&&weak(i,j)&&trace(i,j)===r);
+ const chain=r===null?[]:[...K[r][1],r,...K.map((_,j)=>j).filter(j=>K[j][1].includes(r))];
+ const others=K.map((_,j)=>j).filter(j=>weak(i,j)&&!chain.includes(j)&&j!==r);
+ const ev=i===NEW&&S.done?.why.length?S.done.why:r===null?[]:[K[r][2]];
+ S.rep[i]??=draft(i,r);
+ return[`<h1>${r===null?`${n} is secure in every skill checked`:bl.length?`Fix ${low(r)} first, and ${n} can move on`:`${n}'s next step is ${low(r)}`}</h1>${picker()}`,
+ `<div class="two"><section class="p">${r===null?`<h2>Ready for more</h2><p>Offer problems that combine skills, such as finding the area of a shape with fractional sides.</p>`:`<h2>Where the thread breaks</h2><ol class="path">${chain.map(j=>`<li class="${j===r?"root":""}"><i class="s${st(i,j)}"></i><b>${K[j][0]}</b><span class="soft sm">${j===r?"Start here. ":""}${WORD[st(i,j)]}</span></li>`).join("")}</ol>
+ <div class="g" style="border-top:1px solid var(--line);padding-top:16px"><h3>What we saw</h3>${ev.map(e=>`<p>${fx(e)}</p>`).join("")}</div><div class="g"><h3>What to try</h3><p>${fx(K[r][3])}</p></div>${others.length?`<div class="g"><h3>Also watch</h3><p>${list(others.map(j=>K[j][0]))}</p></div>`:""}`}</section>
+ <section class="p"><h2>Report comment</h2><label for="rep" class="soft">Drafted from the evidence. Edit it before approving.</label><textarea id="rep"></textarea><div class="row"><button class="b" id="ok" data-ok>${S.ok[i]?"Approved. Undo":"Approve comment"}</button><button class="b o" id="copy" data-copy>Copy</button></div></section></div>`]},
+check(){
+ const c=S.chk;
+ if(S.done&&!c){const d=S.done,g=d.start;return[`<h1>${g===null?"Leila is secure in every fractions skill":`Leila's gap starts at ${low(g)}`}</h1><p>Found in ${d.n} questions.</p>`,
+ `<section class="p"><h2>What the check found</h2><ol class="path">${[4,5,6,7].map(j=>{const x=d.res[j]??"x";return`<li class="${j===g?"root":""}"><i class="${x==="x"?"c ":""}s${x}"></i><b>${K[j][0]}</b><span class="soft sm">${WORD[x]}</span></li>`}).join("")}</ol>${d.why.length?`<div class="g" style="border-top:1px solid var(--line);padding-top:16px"><h3>How Leila was thinking</h3>${d.why.map(x=>`<p>${fx(x)}</p>`).join("")}</div>`:""}
+ <div class="row"><button class="b" id="see" data-see>See Leila's page</button><a class="b o" style="text-decoration:none" href="#class">See the class map</a><button class="b o" id="again" data-start>Try again</button></div><p class="soft sm">A short demo check. The real one would ask more questions before a teacher relied on it.</p></section>`]}
+ if(!c)return[`<h1>Find where a new child's fractions break down</h1><p>Leila Haddad joined Grade 5 this week. Answer as Leila would, and make a mistake on purpose.</p>`,
+ `<section class="p"><div class="bar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><h2>It steps back when an answer is wrong</h2><p>The check starts with adding fractions. Wrong answers take it back to the skill underneath, until it finds solid ground. Right answers take it forward.</p><div><button class="b" id="go" data-start>Start the check</button></div></section>`];
+ const q=Q[c.s][c.q];
+ return[`<h1>Leila's fractions check</h1><p>Question ${c.n+1}. Take your time.</p>`,
+ `<section class="p" style="gap:22px"><p class="ask" id="ask" tabindex="-1">${fx(q[0])}</p>${q[1].map(([a,b])=>`<div class="bar" role="img" aria-label="Bar with ${a} of ${b} parts shaded">${Array.from({length:b},(_,x)=>`<i class="${x<a?"on":""}"></i>`).join("")}</div>`).join("")}<div class="opts">${q[2].map((o,x)=>`<button id="o${x}" data-ans="${x}" ${/^T/.test(o)?'style="font-size:18px"':""}>${fx(o)}</button>`).join("")}</div><div><button class="b o" id="o9" data-ans="9">I'm not sure yet</button></div></section>`]},
+parent(){
+ const i=S.kid,n=first(i);if(!/[012]/.test(S.rows[i])){const e=empty(i);return[`<h1>${e[0]}</h1>${picker()}`,e[1]]}
+ const r=root(i),L=S.lang,name=j=>L?K[j][5][L-1]:low(j),good=[6,5,2,9,3,4,1,0,8,10,11,7].find(j=>st(i,j)==="2");
+ const T=[["This week in maths","Going well",`${n} is secure in ${good===undefined?"":name(good)}.`,"Working on",r===null?`${n} is ready for harder problems.`:`We are helping ${n} with ${name(r)}.`,"Try this at home"],
+ ["Cette semaine en maths","Ce qui va bien",`${n} maîtrise ${good===undefined?"":name(good)}.`,"Ce que nous travaillons",r===null?`${n} peut passer à des problèmes plus difficiles.`:`Point travaillé avec ${n} : ${name(r)}.`,"À essayer à la maison"],
+ ["本周数学","做得好的地方",`${n} 已经掌握了${good===undefined?"":name(good)}。`,"正在学习",r===null?`${n} 可以挑战更难的题目了。`:`我们正在帮助 ${n} 学习${name(r)}。`,"在家试一试"]][L];
+ const id=i+"-"+L;
+ return[`<h1>One clear update ${n}'s family can act on</h1>${picker()}`,
+ `<div class="two"><section class="p"><div class="phone" lang="${["en","fr","zh"][L]}"><h2>${T[0]}</h2>${good===undefined?"":`<div class="msg"><b>${T[1]}</b><p>${T[2]}</p></div>`}<div class="msg"><b>${T[3]}</b><p>${T[4]}</p></div><div class="msg"><b>${T[5]}</b><p>${fx(K[r??9][4][L])}</p></div></div></section>
+ <section class="p"><h2>Before it goes out</h2><p>The update is written from the same evidence as the class map. ${n}'s teacher reads it first.</p><h3>Family's language</h3><div class="seg">${["English","Français","中文"].map((l,x)=>`<button class="b o" id="l${x}" data-lang="${x}" aria-pressed="${x===L}">${l}</button>`).join("")}</div><div class="row"><button class="b" id="send" data-send="${id}">${S.sent[id]?"Approved. Undo":"Approve update"}</button></div><p class="soft sm">This demo does not send messages. A fluent speaker should check translations before real use.</p></section></div>`]}
+};
+const draft=(i,r)=>{const n=first(i),g=K.map((_,j)=>j).filter(j=>st(i,j)==="2").slice(-3).map(low);
+ return `${g.length?`${n} works confidently with ${list(g)}. `:""}${r===null?`${n} is ready for problems that combine several skills.`:`The next step is ${low(r)}, which ${st(i,r)==="0"?"is not yet in place":"is developing"}. ${n} will practise this in a small group, using practical materials before written work.`}`};
+const draw=()=>{const f=document.activeElement?.id,v=view(),[h,m]=views[v]();
+ $("nav").innerHTML=V.map(x=>`<a href="#${x[0]}"${x[0]===v?' aria-current="page"':""}>${x[1]}</a>`).join("");
+ $("head").innerHTML=h;$("main").innerHTML=m;if($("rep"))$("rep").value=S.rep[S.kid];if(f&&$(f))$(f).focus({preventScroll:true})};
+const answer=x=>{const c=S.chk,q=Q[c.s][c.q],right=x===q[3];c.n++;
+ if(right)c.hit++;else c.why.push(x===9?`Was not sure about: ${q[0]}`:`${q[0]} Chose ${q[2][x]}${q[4][x]?`: ${q[4][x]}`:""}.`);
+ if(c.q===0){c.q=1;return}
+ c.res[c.s]=String(c.hit);const secure=c.hit===2,nx=c.s+(secure?1:-1);
+ if(nx<4||nx>7||c.res[nx]!==undefined){
+  const g=[4,5,6,7].find(j=>c.res[j]==="0"||c.res[j]==="1")??null;
+  S.done={res:c.res,why:c.why,n:c.n,start:g};S.chk=null;
+  S.rows[NEW]=[...START[NEW][1]].map((o,j)=>c.res[j]??o).join("");delete S.rep[NEW];delete S.ok[NEW];S.kid=NEW;for(const k in S.sent)if(k.startsWith(NEW+"-"))delete S.sent[k];
+ }else Object.assign(c,{s:nx,q:0,hit:0})};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-skill],[data-kid],[data-plan],[data-start],[data-ans],[data-see],[data-lang],[data-send],[data-ok],[data-copy],#reset");if(!b)return;const d=b.dataset;
+ if(b.id==="reset"){S=fresh();location.hash="class"}
+ else if(d.skill)S.skill=+d.skill;
+ else if(d.kid){S.kid=+d.kid;location.hash="child";return}
+ else if(d.plan)S.plan[d.plan]=!S.plan[d.plan];
+ else if("start"in d)S.chk={s:6,q:0,hit:0,n:0,res:{},why:[]};
+ else if(d.ans){answer(+d.ans);draw();$("ask")?.focus({preventScroll:true});return}
+ else if("see"in d){S.kid=NEW;location.hash="child";return}
+ else if(d.lang)S.lang=+d.lang;
+ else if(d.send)S.sent[d.send]=!S.sent[d.send];
+ else if("ok"in d)S.ok[S.kid]=!S.ok[S.kid];
+ else if("copy"in d){const t=$("rep");(navigator.clipboard?.writeText(t.value)??Promise.reject()).then(()=>b.textContent="Copied",()=>{t.select();b.textContent="Selected, now copy"});return}
+ draw()});
+document.addEventListener("change",e=>{if(e.target.id==="kid"){S.kid=+e.target.value;draw()}});
+document.addEventListener("input",e=>{if(e.target.id==="rep"){S.rep[S.kid]=e.target.value;if(S.ok[S.kid]){S.ok[S.kid]=false;$("ok").textContent="Approve comment"}}});
+addEventListener("hashchange",()=>{draw();scrollTo(0,0)});
+const boot=d=>{if(d?.rows)S=d;draw()},hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);hot?.ready?hot.ready(boot):boot(hot?.data);
+}</script></body></html>

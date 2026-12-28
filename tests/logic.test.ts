@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { answer, newCheck, NOT_SURE, question } from "@/lib/check";
+import { draftReport, firstStep, groups, trace } from "@/lib/gaps";
+import { isRealDay } from "@/lib/dates";
+import { checkPassword, hashPassword } from "@/lib/password";
+import { SKILLS, skill } from "@/lib/skills";
+
+describe("gaps", () => {
+  it("only builds skills on ones listed earlier, so tracing always ends", () => {
+    SKILLS.forEach((s, i) => s.needs.forEach((n) => expect(SKILLS.indexOf(skill(n))).toBeLessThan(i)));
+  });
+  it("traces a gap to the deepest weak skill", () => {
+    expect(trace({ "adding-fractions": 0, "equivalent-fractions": 1, "parts-of-a-whole": 0 }, "adding-fractions")).toBe("parts-of-a-whole");
+    expect(trace({ "adding-fractions": 0, "equivalent-fractions": 2 }, "adding-fractions")).toBe("adding-fractions");
+  });
+  it("starts with the cause that blocks the most", () => {
+    expect(firstStep({ angles: 0, "equivalent-fractions": 1, "adding-fractions": 0, "decimals-percentages": 1 })).toBe("equivalent-fractions");
+    expect(firstStep({ angles: 1, "reading-graphs": 0 })).toBe("reading-graphs");
+    expect(firstStep({ angles: 2 })).toBeNull();
+  });
+  it("groups children by cause", () => {
+    const kid = (id: number, e: 0 | 2) => ({ id, levels: { "adding-fractions": 0 as const, "equivalent-fractions": e } });
+    expect(groups([kid(1, 2), kid(2, 0), kid(3, 0)], "adding-fractions").map((g) => [g.cause, g.children.map((c) => c.id)])).toEqual([["equivalent-fractions", [2, 3]], ["adding-fractions", [1]]]);
+  });
+  it("drafts nothing without evidence", () => expect(draftReport("Ama", {})).toBe(""));
+});
+
+describe("gap check", () => {
+  const play = (...a: number[]) => a.reduce(answer, newCheck());
+  const levels = (s: ReturnType<typeof play>) => s.results.map((r) => [r.skill, r.level]);
+  it("steps down until it finds solid ground", () => {
+    const s = play(0, 0, 0, 1, 1, 1);
+    expect(s.done).toBe(true);
+    expect(levels(s)).toEqual([["adding-fractions", 0], ["equivalent-fractions", 0], ["parts-of-a-whole", 2]]);
+    expect(s.results[0]!.note).toContain("added the tops and the bottoms");
+  });
+  it("steps up after right answers", () => expect(levels(play(1, 2, 1, 2))).toEqual([["adding-fractions", 2], ["decimals-percentages", 2]]));
+  it("ends at the bottom when nothing is known", () => expect(play(...Array(6).fill(NOT_SURE))).toMatchObject({ done: true, asked: 6 }));
+  it("never sends the right answer to the page", () => expect(Object.keys(question(newCheck()))).toEqual(["ask", "bars", "options"]));
+  it("rejects a made-up option", () => expect(() => answer(newCheck(), 5)).toThrow());
+});
+
+it("checks passwords", async () => {
+  const h = await hashPassword("correct horse");
+  expect(await checkPassword("correct horse", h)).toBe(true);
+  expect(await checkPassword("wrong horse", h)).toBe(false);
+});
+it("rejects impossible dates", () => expect([isRealDay("2026-02-30"), isRealDay("2026-02-28"), isRealDay("x")]).toEqual([false, true, false]));
