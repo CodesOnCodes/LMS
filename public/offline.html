@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nsaa, offline</title><style>
+:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;background:light-dark(#faf7f9,#150610);color:light-dark(#2a0b20,#f8eef3);font:17px/1.6 system-ui,sans-serif}
+header{background:#3b0d2c;color:#fff;padding:34px max(18px,calc(50vw - 340px)) 26px;border-bottom:10px solid;border-image:repeating-linear-gradient(90deg,#ff6a5b 0 26px,#3b0d2c 0 30px,#e6cda6 0 36px,#3b0d2c 0 40px,#a8326a 0 66px,#3b0d2c 0 70px) 10}
+h1{font:500 38px/1.1 Didot,"Bodoni MT",Georgia,serif;margin:0 0 8px}main{max-width:716px;margin:auto;padding:24px 18px 60px;display:grid;gap:16px}
+details{background:light-dark(#fff,#210c19);border-radius:16px;padding:6px 20px}summary{min-height:52px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-weight:650;cursor:pointer}small{font-weight:400;opacity:.75}p{white-space:pre-wrap;margin:6px 0 18px;overflow-wrap:anywhere}
+button{font:inherit;font-weight:650;min-height:48px;padding:8px 22px;border:0;border-radius:11px;background:light-dark(#3b0d2c,#e6cda6);color:light-dark(#fff,#2a0b20);justify-self:start}
+</style></head><body><header><h1>You're offline</h1><div>Your saved lessons are still here.</div></header><main id="m"></main><script>
+var m=document.getElementById("m"),k=null;try{k=JSON.parse(localStorage.getItem("nsaa-lessons"))}catch(e){}
+function el(t,x,p){var n=document.createElement(t);n.textContent=x;p.appendChild(n);return n}
+var ls=k&&k.lessons||[];if(!ls.length)el("p","No lessons are saved on this device yet. When you're back online, open a lesson and choose Save to read offline.",m);
+ls.forEach(function(l){var d=document.createElement("details"),s=el("summary",l.title,d);el("small",l.course,s);el("p",l.body,d);m.appendChild(d)});
+el("button","Try again",m).onclick=function(){location.reload()};
+</script></body></html>

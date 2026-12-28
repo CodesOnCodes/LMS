@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Criterion } from "@/lib/rubric";
 import type { CheckState } from "@/lib/check";
 import type { Answers, Marks } from "@/lib/quiz";
@@ -218,3 +218,37 @@ export const absences = pgTable("absences", {
   id: id(), studentId: user("student_id"), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull(), reason: text("reason").notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
 }, (t) => [index().on(t.studentId), check("absence_order", sql`${t.startsOn} <= ${t.endsOn}`)]);
+
+export const decks = pgTable("decks", { id: id(), classId: klass(), title: text("title").notNull(), createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created() },
+  (t) => [index().on(t.classId)]);
+export const cards = pgTable("cards", { id: id(), deckId: uuid("deck_id").notNull().references(() => decks.id, { onDelete: "cascade" }), front: text("front").notNull(), back: text("back").notNull(), place: integer("place").notNull() },
+  (t) => [index().on(t.deckId)]);
+// How well a student knows a card. A higher box means a longer wait before it comes back.
+export const boxes = pgTable("boxes", { cardId: uuid("card_id").notNull().references(() => cards.id, { onDelete: "cascade" }), studentId: user("student_id"), box: smallint("box").notNull(), dueOn: date("due_on").notNull() },
+  (t) => [primaryKey({ columns: [t.cardId, t.studentId] }), index().on(t.studentId, t.dueOn), check("box_range", sql`${t.box} between 1 and 5`)]);
+
+export const clubs = pgTable("clubs", {
+  id: id(), schoolId: school(), name: text("name").notNull(), details: text("details").notNull().default(""), weekday: smallint("weekday").notNull(), starts: text("starts").notNull(), ends: text("ends").notNull(),
+  places: integer("places").notNull(), createdAt: created(),
+}, (t) => [index().on(t.schoolId), check("club_places", sql`${t.places} > 0`), check("club_weekday", sql`${t.weekday} between 1 and 7`)]);
+// The first ones to join have the places and the rest wait, so a place that opens up always goes to the next in line.
+export const clubMembers = pgTable("club_members", { clubId: uuid("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }), studentId: user("student_id"), joinedAt: at("joined_at").notNull().default(sql`clock_timestamp()`) },
+  (t) => [primaryKey({ columns: [t.clubId, t.studentId] }), index().on(t.studentId)]);
+
+export const books = pgTable("books", { id: id(), schoolId: school(), title: text("title").notNull(), author: text("author").notNull().default(""), shelf: text("shelf").notNull().default(""), copies: integer("copies").notNull(), createdAt: created() },
+  (t) => [index().on(t.schoolId), check("book_copies", sql`${t.copies} > 0`)]);
+export const loans = pgTable("loans", {
+  id: id(), bookId: uuid("book_id").notNull().references(() => books.id, { onDelete: "cascade" }), studentId: user("student_id"), outOn: date("out_on").notNull(), dueOn: date("due_on").notNull(), returnedOn: date("returned_on"),
+  lentBy: uuid("lent_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.studentId), uniqueIndex("one_copy_each").on(t.bookId, t.studentId).where(sql`${t.returnedOn} is null`)]);
+
+// People a family trusts to collect a child. Linked parents are always allowed and are not listed here.
+export const collectors = pgTable("collectors", {
+  id: id(), studentId: user("student_id"), name: text("name").notNull(), relation: text("relation").notNull(), phone: text("phone").notNull(), addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.studentId)]);
+export const pickups = pgTable("pickups", {
+  id: id(), studentId: user("student_id"), day: date("day").notNull(), collector: text("collector").notNull(), recordedBy: uuid("recorded_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [unique().on(t.studentId, t.day)]);
+
+export const certificates = pgTable("certificates", { id: id(), studentId: user("student_id"), title: text("title").notNull(), reason: text("reason").notNull(), createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created() },
+  (t) => [index().on(t.studentId)]);

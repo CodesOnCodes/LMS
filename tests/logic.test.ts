@@ -1,3 +1,4 @@
+import { nextBox, readCards } from "@/lib/cards";
 import { begun, splitTimes } from "@/lib/times";
 import { reasons } from "@/lib/watch";
 import { readCsv, writeCsv } from "@/lib/csv";
@@ -103,4 +104,15 @@ it("gives reasons only past clear limits", () => {
   expect(reasons({ lessons: 20, away: 2, missing: 1, low: [] })).toEqual([]);
   expect(reasons({ lessons: 40, away: 3, missing: 0, low: [] })).toEqual([]);
   expect(reasons({ lessons: 20, away: 3, missing: 2, low: [{ subject: "Maths", grade: 41.6 }] })).toHaveLength(3);
+});
+describe("flashcards", () => {
+  it("waits longer each time a card is known, and starts again when it isn't", () => {
+    const seen = [1, 2, 3, 4, 5].map((b) => nextBox(b, true, "2026-01-01"));
+    expect(seen.map((x) => [x.box, x.dueOn.slice(8)])).toEqual([[2, "02"], [3, "04"], [4, "08"], [5, "15"], [5, "15"]]);
+    expect(nextBox(5, false, "2026-01-01")).toEqual({ box: 1, dueOn: "2026-01-01" });
+  });
+  it("reads one card a line, and refuses unclear ones", () => {
+    expect(readCards("7 × 8 = 56\n\n x = y = z ")).toEqual([{ front: "7 × 8", back: "56" }, { front: "x", back: "y = z" }]);
+    expect(["", "no answer", "a =", " = b"].map(readCards)).toEqual([null, null, null, null]);
+  });
 });
