@@ -1,11 +1,14 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
-import type { Me } from "@/lib/access";
+import { ViewTransition, type CSSProperties, type ReactNode } from "react";
 import { levelName, type Level } from "@/lib/gaps";
-import { hasMap } from "@/lib/skills";
+import { showSize } from "@/lib/files";
 
+const Turn = ({ children }: { children: ReactNode }) => <ViewTransition enter="page-in" exit="page-out" default="none"><div>{children}</div></ViewTransition>;
 export function Page({ title, intro, extra, children }: { title: string; intro?: ReactNode; extra?: ReactNode; children: ReactNode }) {
-  return <><div className="head"><div className="w"><h1>{title}</h1>{intro && <p>{intro}</p>}{extra}</div></div><main className="w">{children}</main></>;
+  return <Turn><div className="head"><div className="w">{extra}<h1>{title}</h1>{intro && <p>{intro}</p>}</div></div><main className="w">{children}</main></Turn>;
+}
+/** A page inside a course, below the course's cover and tabs. */
+export function Section({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+  return <Turn><main className="w"><div className="sec"><h2>{title}</h2>{intro && <p className="soft">{intro}</p>}</div>{children}</main></Turn>;
 }
 export const Panel = ({ title, children }: { title?: string; children: ReactNode }) => <section className="p">{title && <h2>{title}</h2>}{children}</section>;
 /** Shows 3/4 as a stacked fraction. */
@@ -16,11 +19,13 @@ export function Maths({ children }: { children: string }) {
     return <span key={i} className="f" role="img" aria-label={`${a} over ${b}`}><b>{a}</b><b>{b}</b></span>;
   })}</>;
 }
-export const Swatch = ({ level }: { level: Level | undefined }) => <i className={`c s${level ?? "x"}`} title={levelName(level)} />;
+export const Swatch = ({ level, d = 0 }: { level: Level | undefined; d?: number }) => <i className={`c s${level ?? "x"}`} title={levelName(level)} style={{ "--d": d } as CSSProperties} />;
 export const Key = () => <div className="key">{([2, 1, 0, undefined] as const).map((l) => <span key={levelName(l)}><Swatch level={l} />{levelName(l)}</span>)}</div>;
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>;
-export function ClassTabs({ me, c, on }: { me: Me; c: { id: string; subject: string; grade: number }; on: string }) {
-  if (me.role === "student") return null;
-  const tabs = [["", "Lessons and work"], ...(hasMap(c) ? [["/map", "Gap map"]] : []), ["/attendance", "Attendance"], ["/people", "People"]];
-  return <nav className="tabs" aria-label="Class">{tabs.map(([p, n]) => <Link key={p} href={`/classes/${c.id}${p}`} aria-current={on === p ? "page" : undefined}>{n}</Link>)}</nav>;
+export function Ring({ value, label }: { value: number | null; label: string }) {
+  const len = 2 * Math.PI * 52, v = Math.min(100, Math.max(0, value ?? 0)), text = value === null ? "–" : `${Math.round(value)}%`;
+  return <svg className="ring" viewBox="0 0 118 118" role="img" aria-label={`${label}: ${value === null ? "none yet" : text}`}><circle cx="59" cy="59" r="52" />{v > 0 && <circle className="v" cx="59" cy="59" r="52" strokeDasharray={len} strokeDashoffset={len * (1 - v / 100)} style={{ "--len": len } as CSSProperties} />}<text x="59" y="60">{text}</text></svg>;
 }
+export const Meter = ({ value, label }: { value: number; label: string }) => <div className="meter" role="img" aria-label={`${label}: ${Math.round(value)}%`}><i style={{ width: `${value}%` }} /></div>;
+export const Tick = ({ on }: { on: boolean }) => <svg className={`tick${on ? " on" : ""}`} viewBox="0 0 26 26" role="img" aria-label={on ? "Done" : "Not done"}><circle cx="13" cy="13" r="11.5" />{on && <path d="M8 13.5l3.5 3.5 7-7.5" />}</svg>;
+export const FileLink = ({ f }: { f: { id: string; name: string; size: number } }) => <a href={`/files/${f.id}`} target="_blank" rel="noopener">{f.name} <span className="soft sm">{showSize(f.size)}</span></a>;

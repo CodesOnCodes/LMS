@@ -1,13 +1,14 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { recordEvidence, saveReport } from "@/app/actions";
 import { Form } from "@/components/form";
-import { Field, Key, Maths, Page, Panel, Swatch } from "@/components/ui";
+import { Field, Key, Maths, Page, Panel, Ring, Swatch } from "@/components/ui";
 import { db } from "@/db";
 import * as t from "@/db/schema";
 import { isStaff, levelsFor, myClasses } from "@/lib/access";
 import { requireUser, studentOr404 } from "@/lib/auth";
 import { showDay } from "@/lib/dates";
 import { draftReport, firstStep, levelName, lower } from "@/lib/gaps";
+import { gradebook } from "@/lib/grades";
 import { hasMap, skill, SKILLS } from "@/lib/skills";
 export default async function Student({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser(), s = await studentOr404(me, (await params).id), staff = isStaff(me), self = me.id === s.id;
@@ -20,9 +21,11 @@ export default async function Student({ params }: { params: Promise<{ id: string
   const reports = await db.select({ id: t.reports.id, body: t.reports.body, at: t.reports.approvedAt, c: t.classes.name, classId: t.reports.classId }).from(t.reports).innerJoin(t.classes, eq(t.classes.id, t.reports.classId)).where(and(eq(t.reports.studentId, s.id), isNotNull(t.reports.approvedAt), inArray(t.reports.classId, ids))).orderBy(desc(t.reports.approvedAt));
   const drafts = staff ? await db.select().from(t.reports).where(and(eq(t.reports.studentId, s.id), isNull(t.reports.approvedAt), inArray(t.reports.classId, ids))) : [];
   const seen = staff ? await db.select().from(t.evidence).where(eq(t.evidence.studentId, s.id)).orderBy(desc(t.evidence.createdAt)).limit(12) : [];
+  const grades = await Promise.all(sees.map(async (c) => ({ ...c, g: (await gradebook(c.id, [s.id])).overall(s.id) })));
   const total = att.reduce((a, x) => a + x.n, 0), here = att.filter((x) => x.status === "present" || x.status === "late").reduce((a, x) => a + x.n, 0);
   const title = !any ? s.name : next ? (self ? `Your next step is ${lower(next)}` : `${s.name}'s next step is ${lower(next)}`) : `${self ? "You are" : `${s.name} is`} secure in every skill checked`;
   return <Page title={title} intro={[any && !self ? "" : s.name, ...classes.map((c) => `${c.name}, ${c.subject}`)].filter(Boolean).join(" · ")}><div className="two"><div className="col">
+    {grades.length > 0 && <Panel title="Grades so far"><div className="row" style={{ gap: 28 }}>{grades.map((c) => <div key={c.id} className="stack" style={{ justifyItems: "center" }}><Ring value={c.g} label={c.subject} /><b>{c.subject}</b></div>)}</div></Panel>}
     <Panel title="Maths skills">{any ? <><ul className="skills">{SKILLS.map((k) => <li key={k.id} className={k.id === next ? "root" : ""}><Swatch level={levels[k.id]} /><b>{k.name}</b><span className="soft sm">{k.id === next ? "Start here. " : ""}{levelName(levels[k.id])}</span></li>)}</ul><Key /></> : <p>Nothing has been checked yet.</p>}
       {next && <><h3>{staff ? "What to try" : "Try this at home"}</h3><p><Maths>{staff ? skill(next).teach : skill(next).home}</Maths></p></>}</Panel>
     {staff && <Panel title="What we saw">{seen.length ? <ul className="list">{seen.map((e) => <li key={e.id}><b>{skill(e.skill).name}: {levelName(e.level as 0 | 1 | 2).toLowerCase()}</b>{e.note && <p><Maths>{e.note}</Maths></p>}<span className="soft sm">{e.source}, {showDay(e.createdAt)}</span></li>)}</ul> : <p className="soft">No evidence yet.</p>}

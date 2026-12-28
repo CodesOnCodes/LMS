@@ -1,30 +1,43 @@
-import { and, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import Link from "next/link";
 import { createClass, postAnnouncement } from "@/app/actions";
+import { Cloth, Cover } from "@/components/cloth";
 import { Form } from "@/components/form";
-import { Field, Page, Panel } from "@/components/ui";
+import { Field, Meter, Panel } from "@/components/ui";
 import { db } from "@/db";
 import * as t from "@/db/schema";
-import { isStaff, myClasses } from "@/lib/access";
+import { isStaff } from "@/lib/access";
+import { agenda, followed } from "@/lib/agenda";
 import { requireUser } from "@/lib/auth";
-import { showDay, today } from "@/lib/dates";
+import { addDays, showDay, today } from "@/lib/dates";
 
 export default async function Home() {
-  const me = await requireUser(), classes = await myClasses(me), ids = classes.map((c) => c.id);
+  const me = await requireUser(), classes = await followed(me), ids = classes.map((c) => c.id), now = today(), staff = isStaff(me);
   const kids = me.role === "parent" ? await db.select({ id: t.users.id, name: t.users.name }).from(t.guardians).innerJoin(t.users, eq(t.users.id, t.guardians.studentId)).where(eq(t.guardians.parentId, me.id)).orderBy(t.users.name) : [];
-  const seen = me.role === "parent" && kids.length ? (await db.select({ id: t.members.classId }).from(t.members).where(inArray(t.members.userId, kids.map((k) => k.id)))).map((x) => x.id) : ids;
-  const news = await db.select().from(t.announcements).where(and(eq(t.announcements.schoolId, me.schoolId), or(isNull(t.announcements.classId), seen.length ? inArray(t.announcements.classId, seen) : undefined))).orderBy(desc(t.announcements.createdAt)).limit(10);
+  const news = await db.select().from(t.announcements).where(and(eq(t.announcements.schoolId, me.schoolId), or(isNull(t.announcements.classId), ids.length ? inArray(t.announcements.classId, ids) : undefined))).orderBy(desc(t.announcements.createdAt)).limit(8);
   const [school] = await db.select().from(t.schools).where(eq(t.schools.id, me.schoolId));
-  const marking = isStaff(me) && ids.length ? await db.select({ id: t.assignments.id, title: t.assignments.title, n: count() }).from(t.submissions).innerJoin(t.assignments, eq(t.assignments.id, t.submissions.assignmentId)).where(and(inArray(t.assignments.classId, ids), isNull(t.submissions.gradedAt))).groupBy(t.assignments.id).orderBy(t.assignments.dueOn) : [];
-  const todo = me.role === "student" && ids.length ? await db.select({ id: t.assignments.id, title: t.assignments.title, dueOn: t.assignments.dueOn }).from(t.assignments).leftJoin(t.submissions, and(eq(t.submissions.assignmentId, t.assignments.id), eq(t.submissions.studentId, me.id))).where(and(inArray(t.assignments.classId, ids), isNull(t.submissions.id))).orderBy(t.assignments.dueOn) : [];
-  const waiting = marking.reduce((a, m) => a + m.n, 0);
-  const title = me.role === "parent" ? "Your children" : me.role === "student" ? (todo.length ? `You have ${todo.length} ${todo.length > 1 ? "pieces" : "piece"} of work to do` : "You're all caught up") : waiting ? `${waiting} ${waiting > 1 ? "pieces" : "piece"} of work to mark` : "Nothing waiting to be marked";
-  return <Page title={title} intro={`${me.name}, ${school!.name}`}><div className="two"><div className="col">
-    {me.role === "parent" && <Panel>{kids.length ? <ul className="list">{kids.map((k) => <li key={k.id}><Link href={`/students/${k.id}`}><h3>{k.name}</h3></Link></li>)}</ul> : <p>No child is linked to your account yet. Please contact the school.</p>}</Panel>}
-    {todo.length > 0 && <Panel title="To do"><ul className="list">{todo.map((a) => <li key={a.id} className="row between"><Link href={`/assignments/${a.id}`}><b>{a.title}</b></Link><span className={a.dueOn < today() ? "bad" : "soft"}>{a.dueOn < today() ? "Was due" : "Due"} {showDay(a.dueOn)}</span></li>)}</ul></Panel>}
-    {marking.length > 0 && <Panel title="To mark"><ul className="list">{marking.map((a) => <li key={a.id} className="row between"><Link href={`/assignments/${a.id}`}><b>{a.title}</b></Link><span className="soft">{a.n} waiting</span></li>)}</ul></Panel>}
-    {me.role !== "parent" && <Panel title={me.role === "admin" ? "Classes" : "Your classes"}>{classes.length ? <ul className="list">{classes.map((c) => <li key={c.id}><Link href={`/classes/${c.id}`}><h3>{c.name}</h3></Link><span className="soft">{c.subject}, Grade {c.grade}</span></li>)}</ul> : <p>No classes yet.</p>}
-      {me.role === "admin" && <details open={!classes.length}><summary>Add a class</summary><Form action={createClass} clear><Field label="Class name"><input name="name" placeholder="Grade 5 Blue" required /></Field><Field label="Subject"><input name="subject" defaultValue="Maths" required /></Field><Field label="Grade"><input name="grade" type="number" min={1} max={12} required /></Field><p className="soft sm">The gap map covers Maths in Grades 4 to 6 for now.</p><button className="b">Add class</button></Form></details>}</Panel>}
-  </div><Panel title="Announcements">{news.length ? <ul className="list">{news.map((n) => <li key={n.id}><h3>{n.title}</h3><p className="pre">{n.body}</p><span className="soft sm">{showDay(n.createdAt)}{n.classId ? "" : ", whole school"}</span></li>)}</ul> : <p className="soft">Nothing yet.</p>}
-    {isStaff(me) && (me.role === "admin" || classes.length > 0) && <details><summary>Post an announcement</summary><Form action={postAnnouncement} clear><Field label="For"><select name="classId">{me.role === "admin" && <option value="">Whole school</option>}{classes.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.subject}</option>)}</select></Field><Field label="Title"><input name="title" required /></Field><Field label="Message"><textarea name="body" required /></Field><button className="b">Post</button></Form></details>}</Panel></div></Page>;
+  const marking = staff && ids.length ? [
+    ...(await db.select({ id: t.assignments.id, title: t.assignments.title, n: count() }).from(t.submissions).innerJoin(t.assignments, eq(t.assignments.id, t.submissions.assignmentId)).where(and(inArray(t.assignments.classId, ids), isNull(t.submissions.gradedAt))).groupBy(t.assignments.id)).map((x) => ({ ...x, href: `/assignments/${x.id}` })),
+    ...(await db.select({ id: t.quizzes.id, title: t.quizzes.title, n: count() }).from(t.attempts).innerJoin(t.quizzes, eq(t.quizzes.id, t.attempts.quizId)).where(and(inArray(t.quizzes.classId, ids), isNotNull(t.attempts.submittedAt), isNull(t.attempts.score))).groupBy(t.quizzes.id)).map((x) => ({ ...x, href: `/quizzes/${x.id}` })),
+  ] : [];
+  const student = me.role === "student" && ids.length > 0;
+  const todo = student ? [
+    ...(await db.select({ id: t.assignments.id, title: t.assignments.title, dueOn: t.assignments.dueOn }).from(t.assignments).leftJoin(t.submissions, and(eq(t.submissions.assignmentId, t.assignments.id), eq(t.submissions.studentId, me.id))).where(and(inArray(t.assignments.classId, ids), isNull(t.submissions.id)))).map((x) => ({ ...x, href: `/assignments/${x.id}` })),
+    ...(await db.select({ id: t.quizzes.id, title: t.quizzes.title, dueOn: t.quizzes.dueOn }).from(t.quizzes).leftJoin(t.attempts, and(eq(t.attempts.quizId, t.quizzes.id), eq(t.attempts.studentId, me.id), isNotNull(t.attempts.submittedAt))).where(and(inArray(t.quizzes.classId, ids), eq(t.quizzes.published, true), isNull(t.attempts.id)))).filter((q) => q.dueOn >= now).map((x) => ({ ...x, href: `/quizzes/${x.id}` })),
+  ].sort((a, b) => a.dueOn.localeCompare(b.dueOn)) : [];
+  const lessons = student ? await db.select({ c: t.lessons.classId, done: t.lessonsDone.studentId }).from(t.lessons).leftJoin(t.lessonsDone, and(eq(t.lessonsDone.lessonId, t.lessons.id), eq(t.lessonsDone.studentId, me.id))).where(inArray(t.lessons.classId, ids)) : [];
+  const soon = (await agenda(me, now, addDays(now, 14))).filter((e) => !student || e.kind === "Event").slice(0, 6);
+  const waiting = marking.reduce((a, m) => a + m.n, 0), hour = new Date().getUTCHours(), hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const line = me.role === "parent" ? "Here is how your family is doing at school." : student ? (todo.length ? `You have ${todo.length} ${todo.length > 1 ? "pieces" : "piece"} of work to do.` : "You're all caught up. Enjoy it.") : waiting ? `${waiting} ${waiting > 1 ? "pieces" : "piece"} of work ${waiting > 1 ? "are" : "is"} waiting to be marked.` : "Nothing is waiting to be marked.";
+  return <><div className="hero"><div className="art"><Cloth seed={me.schoolId} /></div><div className="w"><span>{school!.name}</span><h1>{hello}, {me.name}</h1><p>{line}</p></div></div>
+    <main className="w" style={{ paddingTop: 34 }}>
+    {me.role === "parent" ? <Panel title="Your children">{kids.length ? <ul className="list">{kids.map((k) => <li key={k.id} className="row between"><h3>{k.name}</h3><Link className="b" href={`/students/${k.id}`}>See progress</Link></li>)}</ul> : <p>No child is linked to your account yet. Please contact the school.</p>}</Panel>
+    : <><h2>{me.role === "admin" ? "Courses" : "Your courses"}</h2>{classes.length ? <ul className="cards">{classes.map((c) => { const ls = lessons.filter((l) => l.c === c.id), done = ls.filter((l) => l.done).length; return <li key={c.id}><Link className="card" href={`/classes/${c.id}`}><Cover id={c.id} subject={c.subject} /><div><h3>{c.subject}</h3><span className="soft">{c.name}</span>{ls.length > 0 && <><Meter value={(100 * done) / ls.length} label="Lessons done" /><span className="soft sm">{done} of {ls.length} lessons done</span></>}</div></Link></li>; })}</ul> : <p className="soft">No courses yet.</p>}</>}
+    <div className="two"><div className="col">
+      {todo.length > 0 && <Panel title="To do"><ul className="list">{todo.map((a) => <li key={a.id} className="row between"><Link href={a.href}><b>{a.title}</b></Link><span className={a.dueOn < now ? "bad" : "soft"}>{a.dueOn < now ? "Was due" : "Due"} {showDay(a.dueOn)}</span></li>)}</ul></Panel>}
+      {marking.length > 0 && <Panel title="To mark"><ul className="list">{marking.map((a) => <li key={a.id} className="row between"><Link href={a.href}><b>{a.title}</b></Link><span className="soft">{a.n} waiting</span></li>)}</ul></Panel>}
+      <Panel title="Announcements">{news.length ? <ul className="list">{news.map((n) => <li key={n.id}><h3>{n.title}</h3><p className="pre">{n.body}</p><span className="soft sm">{showDay(n.createdAt)}, {classes.find((c) => c.id === n.classId)?.subject ?? "whole school"}</span></li>)}</ul> : <p className="soft">Nothing yet.</p>}
+        {staff && (me.role === "admin" || classes.length > 0) && <details><summary>Post an announcement</summary><Form action={postAnnouncement} clear><Field label="For"><select name="classId">{me.role === "admin" && <option value="">Whole school</option>}{classes.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.subject}</option>)}</select></Field><Field label="Title"><input name="title" required /></Field><Field label="Message"><textarea name="body" required /></Field><button className="b">Post</button></Form></details>}</Panel>
+    </div><div className="col"><Panel title="Coming up">{soon.length ? <ul className="list">{soon.map((e) => <li key={e.key}>{e.href ? <Link href={e.href}><b>{e.title}</b></Link> : <b>{e.title}</b>}<span className="soft sm">{showDay(e.day)}{e.time ? ` at ${e.time}` : ""}, {e.course}</span></li>)}</ul> : <p className="soft">Nothing in the next two weeks.</p>}<Link href="/calendar">Open the calendar</Link></Panel>
+      {me.role === "admin" && <Panel><details open={!classes.length}><summary>Add a course</summary><Form action={createClass} clear><Field label="Class name"><input name="name" placeholder="Grade 5 Blue" required /></Field><Field label="Subject"><input name="subject" placeholder="Maths" required /></Field><Field label="Grade"><input name="grade" type="number" min={1} max={12} required /></Field><p className="soft sm">The gap map covers Maths in Grades 4 to 6 for now.</p><button className="b">Add course</button></Form></details></Panel>}</div></div></main></>;
 }

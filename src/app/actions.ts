@@ -5,36 +5,16 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import * as t from "@/db/schema";
-import { findClass, findStudent, isStaff, people, type Me } from "@/lib/access";
+import { findClass, findStudent, people } from "@/lib/access";
+import { blank, day, DENIED, email, enrolled, id, inSchool, level, line, long, newPassword, run, skillId, staffClass } from "@/lib/action";
 import { currentUser, endSession, requireUser, startSession } from "@/lib/auth";
 import { answer, newCheck, NOT_SURE } from "@/lib/check";
-import { isRealDay, today } from "@/lib/dates";
+import { today } from "@/lib/dates";
+import { keepFile, tooBig } from "@/lib/files";
 import type { FormState } from "@/lib/form";
+import { familyOf, notify, notifyClass } from "@/lib/notify";
 import { checkPassword, hashPassword, temporaryPassword } from "@/lib/password";
-import { hasMap, isSkill } from "@/lib/skills";
-
-const line = (label: string, max = 160) => z.string().trim().min(1, `${label} is needed.`).max(max, `${label} is too long.`);
-const long = (label: string) => line(label, 5000);
-const id = z.uuid("Choose an item from the list.");
-const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address."));
-const newPassword = z.string().min(10, "Use at least 10 characters for the password.").max(200);
-const skillId = z.string().refine(isSkill, "Choose a skill.");
-const level = z.enum(["0", "1", "2"], "Choose a level.").transform((x) => Number(x) as 0 | 1 | 2);
-const day = z.string().refine(isRealDay, "Enter a valid date.");
-const blank = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === "" || v === undefined ? null : v), s.nullable());
-const DENIED: FormState = { error: "You don't have access to that." };
-
-async function run<T>(schema: z.ZodType<T>, fd: FormData, fn: (d: T) => Promise<FormState>): Promise<FormState> {
-  const p = schema.safeParse(Object.fromEntries(fd));
-  if (!p.success) return { error: p.error.issues[0]!.message };
-  const out = await fn(p.data);
-  if (!out.error) revalidatePath("/", "layout");
-  return out;
-}
-const staffClass = async (me: Me, classId: string) => (isStaff(me) ? findClass(me, classId) : null);
-const inSchool = async (me: Me, userId: string) =>
-  (await db.select().from(t.users).where(and(eq(t.users.id, userId), eq(t.users.schoolId, me.schoolId))))[0];
-const enrolled = async (classId: string, studentId: string) => (await people(classId, "student")).some((p) => p.id === studentId);
+import { hasMap } from "@/lib/skills";
 
 // ---- Signing in ----
 const DECOY = hashPassword("no such person");
@@ -142,13 +122,24 @@ export async function setMember(_: FormState, fd: FormData): Promise<FormState> 
 }
 
 // ---- Teaching ----
+const upload = z.instanceof(File).optional().transform((f) => (f?.size ? f : undefined)).refine((f) => !f || !tooBig(f), "Files can be up to 10 MB.");
+const inClass = async (table: typeof t.modules | typeof t.categories, rowId: string | null, classId: string) =>
+  !rowId || (await db.select({ id: table.id }).from(table).where(and(eq(table.id, rowId), eq(table.classId, classId)))).length > 0;
 export async function postLesson(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireUser("admin", "teacher");
   const link = blank(z.url({ protocol: /^https?$/, error: "The link must start with https:// or http://" }).max(1000));
-  return run(z.object({ classId: id, title: line("Title"), body: long("Lesson text"), link }), fd, async (d) => {
-    if (!(await staffClass(me, d.classId))) return DENIED;
-    await db.insert(t.lessons).values({ ...d, createdBy: me.id });
-    return { ok: "Lesson posted." };
+  return run(z.object({ classId: id, lessonId: blank(id), moduleId: blank(id), title: line("Title"), body: long("Lesson text"), link, file: upload }), fd, async ({ lessonId, file, ...d }) => {
+    if (!(await staffClass(me, d.classId)) || !(await inClass(t.modules, d.moduleId, d.classId))) return DENIED;
+    const done = await db.transaction(async (tx) => {
+      const [l] = lessonId
+        ? await tx.update(t.lessons).set(d).where(and(eq(t.lessons.id, lessonId), eq(t.lessons.classId, d.classId))).returning()
+        : await tx.insert(t.lessons).values({ ...d, createdBy: me.id }).returning();
+      if (l && file) await keepFile(tx, file, { classId: d.classId, lessonId: l.id, createdBy: me.id });
+      return l;
+    });
+    if (!done) return DENIED;
+    if (!lessonId) await notifyClass(d.classId, `New lesson: ${d.title}`, `/lessons/${done.id}`);
+    return { ok: lessonId ? "Lesson saved." : "Lesson posted." };
   });
 }
 export async function deleteLesson(_: FormState, fd: FormData): Promise<FormState> {
@@ -162,25 +153,52 @@ export async function deleteLesson(_: FormState, fd: FormData): Promise<FormStat
 }
 export async function postAssignment(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireUser("admin", "teacher");
-  const r = z.object({ classId: id, title: line("Title"), instructions: long("Instructions"), skill: blank(skillId), dueOn: day,
+  const r = z.object({ classId: id, assignmentId: blank(id), categoryId: blank(id), title: line("Title"), instructions: long("Instructions"), skill: blank(skillId), dueOn: day,
     maxScore: z.coerce.number("Enter the marks available.").int("Use whole marks.").min(1, "Marks must be 1 or more.").max(1000) });
-  return run(r, fd, async (d) => {
+  return run(r, fd, async ({ assignmentId, ...d }) => {
     const c = await staffClass(me, d.classId);
-    if (!c) return DENIED;
+    if (!c || !(await inClass(t.categories, d.categoryId, d.classId))) return DENIED;
+    const set = { ...d, skill: hasMap(c) ? d.skill : null };
+    if (assignmentId) {
+      const mine = and(eq(t.assignments.id, assignmentId), eq(t.assignments.classId, d.classId));
+      const top = await db.select({ score: t.submissions.score }).from(t.submissions).where(eq(t.submissions.assignmentId, assignmentId));
+      if (top.some((x) => (x.score ?? 0) > d.maxScore)) return { error: "Some work already has a higher mark than that." };
+      return (await db.update(t.assignments).set(set).where(mine).returning()).length ? { ok: "Assignment saved." } : DENIED;
+    }
     if (d.dueOn < today()) return { error: "The due date has already passed." };
-    await db.insert(t.assignments).values({ ...d, skill: hasMap(c) ? d.skill : null, createdBy: me.id });
+    const [a] = await db.insert(t.assignments).values({ ...set, createdBy: me.id }).returning();
+    await notifyClass(c.id, `New assignment: ${d.title}`, `/assignments/${a!.id}`);
     return { ok: "Assignment set." };
   });
 }
+export async function deleteAssignment(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireUser("admin", "teacher");
+  const r = await run(z.object({ assignmentId: id }), fd, async (d) => {
+    const [a] = await db.select().from(t.assignments).where(eq(t.assignments.id, d.assignmentId));
+    if (!a || !(await staffClass(me, a.classId))) return DENIED;
+    await db.delete(t.assignments).where(eq(t.assignments.id, a.id));
+    return { ok: a.classId };
+  });
+  if (r.ok) redirect(`/classes/${r.ok}/work`);
+  return r;
+}
 export async function submitWork(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireUser("student");
-  return run(z.object({ assignmentId: id, body: long("Your answer") }), fd, async (d) => {
+  return run(z.object({ assignmentId: id, body: z.string().trim().max(20000, "Your answer is too long."), file: upload }), fd, async (d) => {
     const [a] = await db.select().from(t.assignments).where(eq(t.assignments.id, d.assignmentId));
     if (!a || !(await findClass(me, a.classId))) return DENIED;
-    const saved = await db.insert(t.submissions).values({ assignmentId: a.id, studentId: me.id, body: d.body })
-      .onConflictDoUpdate({ target: [t.submissions.assignmentId, t.submissions.studentId], set: { body: d.body, submittedAt: new Date() }, setWhere: isNull(t.submissions.gradedAt) })
-      .returning({ id: t.submissions.id });
-    return saved.length ? { ok: "Handed in. You can change it until it is marked." } : { error: "This work has been marked, so it can't be changed." };
+    if (!d.body && !d.file) return { error: "Write an answer or add a file." };
+    const saved = await db.transaction(async (tx) => {
+      const [s] = await tx.insert(t.submissions).values({ assignmentId: a.id, studentId: me.id, body: d.body })
+        .onConflictDoUpdate({ target: [t.submissions.assignmentId, t.submissions.studentId], set: { body: d.body, submittedAt: new Date() }, setWhere: isNull(t.submissions.gradedAt) })
+        .returning({ id: t.submissions.id });
+      if (s && d.file) {
+        await tx.delete(t.files).where(eq(t.files.submissionId, s.id));
+        await keepFile(tx, d.file, { classId: a.classId, submissionId: s.id, createdBy: me.id });
+      }
+      return s;
+    });
+    return saved ? { ok: "Handed in. You can change it until it is marked." } : { error: "This work has been marked, so it can't be changed." };
   });
 }
 export async function gradeWork(_: FormState, fd: FormData): Promise<FormState> {
@@ -196,7 +214,20 @@ export async function gradeWork(_: FormState, fd: FormData): Promise<FormState> 
       if (x.a.skill && d.level !== null) await tx.insert(t.evidence).values({ studentId: x.s.studentId, skill: x.a.skill, level: d.level,
         source: "Marked work", note: `${x.a.title}: ${d.score} out of ${x.a.maxScore}.`, createdBy: me.id });
     });
+    await notify([x.s.studentId], `Your work was marked: ${x.a.title}`, `/assignments/${x.a.id}`);
     return { ok: "Marked." };
+  });
+}
+/** Gives 0 to everyone who has not handed in overdue work. */
+export async function zeroMissing(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireUser("admin", "teacher");
+  return run(z.object({ assignmentId: id }), fd, async (d) => {
+    const [a] = await db.select().from(t.assignments).where(eq(t.assignments.id, d.assignmentId));
+    if (!a || !(await staffClass(me, a.classId))) return DENIED;
+    if (a.dueOn >= today()) return { error: "This work isn't overdue yet." };
+    const rows = (await people(a.classId, "student")).map((s) => ({ assignmentId: a.id, studentId: s.id, body: "", submittedAt: null, score: 0, feedback: "Not handed in.", gradedAt: new Date() }));
+    if (rows.length) await db.insert(t.submissions).values(rows).onConflictDoNothing();
+    return { ok: "Done. You can still change each mark." };
   });
 }
 export async function saveAttendance(_: FormState, fd: FormData): Promise<FormState> {
@@ -231,6 +262,7 @@ export async function saveReport(_: FormState, fd: FormData): Promise<FormState>
     const mine = and(eq(t.reports.classId, d.classId), eq(t.reports.studentId, d.studentId), isNull(t.reports.approvedAt));
     const old = await db.update(t.reports).set(set).where(mine).returning({ id: t.reports.id });
     if (!old.length) await db.insert(t.reports).values({ classId: d.classId, studentId: d.studentId, ...set });
+    if (d.approve) await notify([d.studentId, ...(await familyOf([d.studentId]))], "A new report comment is ready", `/students/${d.studentId}`);
     return { ok: d.approve ? "Approved. The family can now see it." : "Draft saved. Only staff can see it." };
   });
 }
@@ -239,6 +271,7 @@ export async function postAnnouncement(_: FormState, fd: FormData): Promise<Form
   return run(z.object({ classId: blank(id), title: line("Title"), body: long("Message") }), fd, async (d) => {
     if (d.classId ? !(await staffClass(me, d.classId)) : me.role !== "admin") return DENIED;
     await db.insert(t.announcements).values({ ...d, schoolId: me.schoolId, createdBy: me.id });
+    await notifyClass(d.classId, `Announcement: ${d.title}`, "/home", { families: true, schoolId: me.schoolId, except: me.id });
     return { ok: "Announcement posted." };
   });
 }

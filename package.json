@@ -18,8 +18,8 @@
     "school:create": "tsx --env-file-if-exists=.env scripts/create-school.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bodoni-moda": "^6.0.0",
     "@fontsource-variable/figtree": "^6.0.0",
-    "@fontsource-variable/gabarito": "^6.0.0",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
     "pg": "^8.23.1",

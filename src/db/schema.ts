@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { CheckState } from "@/lib/check";
+import type { Answers, Marks } from "@/lib/quiz";
 
 export const role = pgEnum("role", ["admin", "teacher", "student", "parent"]);
 export const presence = pgEnum("presence", ["present", "late", "absent", "excused"]);
@@ -30,7 +31,7 @@ export const sessions = pgTable("sessions", {
 
 export const classes = pgTable("classes", {
   id: id(), schoolId: school(), name: text("name").notNull(), subject: text("subject").notNull(),
-  grade: smallint("grade").notNull(), createdAt: created(),
+  grade: smallint("grade").notNull(), about: text("about").notNull().default(""), createdAt: created(),
 }, (t) => [index().on(t.schoolId), check("grade_range", sql`${t.grade} between 1 and 12`)]);
 const klass = () => uuid("class_id").notNull().references(() => classes.id, { onDelete: "cascade" });
 
@@ -41,20 +42,32 @@ export const members = pgTable("members", { classId: klass(), userId: user("user
 export const guardians = pgTable("guardians", { parentId: user("parent_id"), studentId: user("student_id") },
   (t) => [primaryKey({ columns: [t.parentId, t.studentId] }), index().on(t.studentId)]);
 
+export const modules = pgTable("modules", { id: id(), classId: klass(), title: text("title").notNull(), createdAt: created() },
+  (t) => [index().on(t.classId)]);
+
 export const lessons = pgTable("lessons", {
-  id: id(), classId: klass(), title: text("title").notNull(), body: text("body").notNull(), link: text("link"),
+  id: id(), classId: klass(), moduleId: uuid("module_id").references(() => modules.id, { onDelete: "set null" }), title: text("title").notNull(), body: text("body").notNull(), link: text("link"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
 }, (t) => [index().on(t.classId)]);
 
+export const lessonsDone = pgTable("lessons_done", {
+  lessonId: uuid("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }), studentId: user("student_id"), createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.lessonId, t.studentId] })]);
+
+// Parts of the final grade, such as homework 40 and tests 60. Weights are shares, so they need not add up to 100.
+export const categories = pgTable("categories", { id: id(), classId: klass(), name: text("name").notNull(), weight: integer("weight").notNull() },
+  (t) => [index().on(t.classId), check("weight_positive", sql`${t.weight} > 0`)]);
+const category = () => uuid("category_id").references(() => categories.id, { onDelete: "set null" });
+
 export const assignments = pgTable("assignments", {
-  id: id(), classId: klass(), title: text("title").notNull(), instructions: text("instructions").notNull(),
+  id: id(), classId: klass(), categoryId: category(), title: text("title").notNull(), instructions: text("instructions").notNull(),
   skill: text("skill"), dueOn: date("due_on").notNull(), maxScore: integer("max_score").notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
 }, (t) => [index().on(t.classId), check("max_score_positive", sql`${t.maxScore} > 0`)]);
 
 export const submissions = pgTable("submissions", {
   id: id(), assignmentId: uuid("assignment_id").notNull().references(() => assignments.id, { onDelete: "cascade" }),
-  studentId: user("student_id"), body: text("body").notNull(), submittedAt: at("submitted_at").notNull().defaultNow(),
+  studentId: user("student_id"), body: text("body").notNull(), submittedAt: at("submitted_at").defaultNow(), // empty when a teacher gave 0 for missing work
   score: integer("score"), feedback: text("feedback"), gradedAt: at("graded_at"),
 }, (t) => [unique().on(t.assignmentId, t.studentId), index().on(t.studentId)]);
 
@@ -87,3 +100,59 @@ export const announcements = pgTable("announcements", {
   title: text("title").notNull(), body: text("body").notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
 }, (t) => [index().on(t.schoolId)]);
+
+export const questionKind = pgEnum("question_kind", ["choice", "multi", "truefalse", "short", "written"]);
+export const quizzes = pgTable("quizzes", {
+  id: id(), classId: klass(), categoryId: category(), title: text("title").notNull(), instructions: text("instructions").notNull().default(""),
+  dueOn: date("due_on").notNull(), minutes: integer("minutes"), tries: integer("tries").notNull().default(1),
+  published: boolean("published").notNull().default(false), createdAt: created(),
+}, (t) => [index().on(t.classId)]);
+export const questions = pgTable("questions", {
+  id: id(), quizId: uuid("quiz_id").notNull().references(() => quizzes.id, { onDelete: "cascade" }), kind: questionKind("kind").notNull(),
+  prompt: text("prompt").notNull(), options: jsonb("options").$type<string[]>().notNull(),
+  // Option numbers for choices, accepted answers for short ones. Never send this to a student who can still try.
+  right: jsonb("right").$type<string[]>().notNull(), points: integer("points").notNull(), createdAt: created(),
+}, (t) => [index().on(t.quizId)]);
+export const attempts = pgTable("attempts", {
+  id: id(), quizId: uuid("quiz_id").notNull().references(() => quizzes.id, { onDelete: "cascade" }), studentId: user("student_id"),
+  answers: jsonb("answers").$type<Answers>().notNull().default({}), marks: jsonb("marks").$type<Marks>(),
+  startedAt: at("started_at").notNull().defaultNow(), submittedAt: at("submitted_at"),
+  // Empty until every written answer has been marked.
+  score: integer("score"),
+}, (t) => [index().on(t.quizId, t.studentId), index().on(t.studentId)]);
+
+export const topics = pgTable("topics", {
+  id: id(), classId: klass(), title: text("title").notNull(), body: text("body").notNull(), createdBy: user("created_by"),
+  pinned: boolean("pinned").notNull().default(false), locked: boolean("locked").notNull().default(false), createdAt: created(),
+}, (t) => [index().on(t.classId)]);
+export const posts = pgTable("posts", {
+  id: id(), topicId: uuid("topic_id").notNull().references(() => topics.id, { onDelete: "cascade" }), body: text("body").notNull(),
+  createdBy: user("created_by"), removed: boolean("removed").notNull().default(false), createdAt: created(),
+}, (t) => [index().on(t.topicId)]);
+
+// One conversation per pair. The lower id always goes first, so a pair cannot get two.
+export const conversations = pgTable("conversations", { id: id(), schoolId: school(), aId: user("a_id"), bId: user("b_id") },
+  (t) => [unique().on(t.aId, t.bId), index().on(t.bId), check("pair_order", sql`${t.aId} < ${t.bId}`)]);
+export const messages = pgTable("messages", {
+  id: id(), conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  senderId: user("sender_id"), body: text("body").notNull(), readAt: at("read_at"), createdAt: created(),
+}, (t) => [index().on(t.conversationId, t.createdAt)]);
+
+export const events = pgTable("events", {
+  id: id(), schoolId: school(), classId: uuid("class_id").references(() => classes.id, { onDelete: "cascade" }),
+  title: text("title").notNull(), details: text("details").notNull().default(""), day: date("day").notNull(), time: text("time"), createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.day)]);
+
+export const notices = pgTable("notices", {
+  id: id(), userId: user("user_id"), text: text("text").notNull(), href: text("href").notNull(), readAt: at("read_at"), createdAt: created(),
+}, (t) => [index().on(t.userId, t.createdAt)]);
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+// With no lesson or submission, a file belongs to the course's file library.
+export const files = pgTable("files", {
+  id: id(), classId: klass(), lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+  submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "cascade" }),
+  name: text("name").notNull(), size: integer("size").notNull(), createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: created(),
+}, (t) => [index().on(t.classId), index().on(t.lessonId), index().on(t.submissionId)]);
+// Kept apart so that listing files never loads their contents.
+export const fileData = pgTable("file_data", { fileId: uuid("file_id").primaryKey().references(() => files.id, { onDelete: "cascade" }), data: bytes("data").notNull() });

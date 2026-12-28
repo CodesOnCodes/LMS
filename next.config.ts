@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Room for one 10 MB upload plus the form around it.
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   async headers() {
     return [{
       source: "/(.*)",

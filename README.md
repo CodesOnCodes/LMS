@@ -6,12 +6,14 @@ A learning management system for international schools that shows where each chi
 
 | Who | Can |
 | --- | --- |
-| Administrator | Add people and classes, link parents to children, reset passwords, post to the whole school, and do anything a teacher can |
-| Teacher | Post lessons, set and mark work, take attendance, use the gap map, record evidence, write and approve report comments |
-| Student | Read lessons, hand in work, see marks and progress, take the fractions gap check |
-| Parent | See their own children's skills, marks, attendance and approved reports |
+| Administrator | Add people and courses, link parents to children, reset passwords, post to the whole school, and do anything a teacher can |
+| Teacher | Build units and lessons, share files, set and mark assignments and quizzes, weigh and export grades, lead discussions, take attendance, use the gap map, write and approve report comments |
+| Student | Follow lessons, hand in text and files, take timed quizzes, see grades and progress, join discussions, message their teachers, take the fractions gap check |
+| Parent | See their own children's grades, skills, marks, attendance and approved reports, follow the calendar, and message teachers and the office |
 
 The gap map covers Maths in Grades 4 to 6. Other subjects and grades have everything else.
+
+Children can message only their own teachers, never each other. Teachers can close discussions and remove replies.
 
 ## Run it
 
@@ -41,7 +43,10 @@ npm run school:create -- "School name" "Admin name" admin@school.example
 ## Where things are
 
 - `src/lib/access.ts` decides who may see a class or a child. Every page and action must go through it.
-- `src/app/actions.ts` holds every change to data.
+- `src/app/actions.ts` and `src/app/course-actions.ts` hold every change to data.
+- `src/lib/contacts.ts` decides who may message whom.
+- `src/lib/quiz.ts` and `grades.ts` hold quiz marking and the overall grade.
+- `src/components/cloth.tsx` weaves each course's cover from its id.
 - `src/lib/skills.ts`, `gaps.ts` and `check.ts` hold the skills, the gap logic and the gap check.
 - `demo/index.html` is the separate sales demo.
 
@@ -52,4 +57,6 @@ npm run school:create -- "School name" "Admin name" admin@school.example
 - Register with Ghana's Data Protection Commission, and agree a privacy notice, parental consent and how long records are kept.
 - Get an independent security review.
 
-Not built yet: file uploads, email or WhatsApp messages, password reset by email, bulk import, terms and timetables, and payments.
+Uploaded files are kept in the database and are not scanned for viruses.
+
+Not built yet: email or WhatsApp messages, wikis, polls, live chat, video calls, rubrics, password reset by email, bulk import, terms and timetables, and payments.

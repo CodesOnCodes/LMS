@@ -1,23 +1,29 @@
-import { desc, eq } from "drizzle-orm";
+import { and, count, eq, isNotNull } from "drizzle-orm";
 import Link from "next/link";
-import { deleteLesson, postAssignment, postLesson } from "@/app/actions";
+import { saveAbout } from "@/app/course-actions";
 import { Form } from "@/components/form";
-import { ClassTabs, Field, Page, Panel } from "@/components/ui";
+import { Field, Panel, Ring, Section } from "@/components/ui";
 import { db } from "@/db";
-import { assignments, lessons } from "@/db/schema";
-import { isStaff } from "@/lib/access";
+import * as t from "@/db/schema";
+import { isStaff, people } from "@/lib/access";
+import { agenda } from "@/lib/agenda";
 import { classOr404, requireUser } from "@/lib/auth";
-import { showDay, today } from "@/lib/dates";
-import { hasMap, skill, SKILLS } from "@/lib/skills";
-export default async function ClassPage({ params }: { params: Promise<{ id: string }> }) {
+import { addDays, showDay, today } from "@/lib/dates";
+import { gradebook, percent } from "@/lib/grades";
+import { joinWords } from "@/lib/gaps";
+export default async function Overview({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser(), c = await classOr404(me, (await params).id), staff = isStaff(me);
-  const ls = await db.select().from(lessons).where(eq(lessons.classId, c.id)).orderBy(desc(lessons.createdAt));
-  const as = await db.select().from(assignments).where(eq(assignments.classId, c.id)).orderBy(desc(assignments.dueOn));
-  return <Page title={c.name} intro={`${c.subject}, Grade ${c.grade}`} extra={<ClassTabs me={me} c={c} on="" />}><div className="two"><Panel title="Lessons">
-    {staff && <details><summary>Post a lesson</summary><Form action={postLesson} hidden={{ classId: c.id }} clear><Field label="Title"><input name="title" required /></Field><Field label="Lesson text"><textarea name="body" required /></Field><Field label="Link to a video or file (optional)"><input name="link" type="url" placeholder="https://" /></Field><button className="b">Post lesson</button></Form></details>}
-    {ls.length ? <ul className="list">{ls.map((l) => <li key={l.id}><h3>{l.title}</h3><p className="pre">{l.body}</p>{l.link && <a href={l.link} target="_blank" rel="noopener noreferrer">Open the link</a>}<span className="soft sm">{showDay(l.createdAt)}</span>{staff && <details><summary className="sm">Delete</summary><Form action={deleteLesson} hidden={{ lessonId: l.id }}><p>This can&apos;t be undone.</p><button className="b o">Delete lesson</button></Form></details>}</li>)}</ul> : <p className="soft">No lessons yet.</p>}
-  </Panel><Panel title="Assignments">
-    {staff && <details><summary>Set an assignment</summary><Form action={postAssignment} hidden={{ classId: c.id }} clear><Field label="Title"><input name="title" required /></Field><Field label="Instructions"><textarea name="instructions" required /></Field>{hasMap(c) && <Field label="Skill it checks (optional)"><select name="skill"><option value="">None</option>{SKILLS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>}<Field label="Due date"><input name="dueOn" type="date" min={today()} required /></Field><Field label="Marks available"><input name="maxScore" type="number" min={1} max={1000} defaultValue={10} required /></Field><button className="b">Set assignment</button></Form></details>}
-    {as.length ? <ul className="list">{as.map((a) => <li key={a.id}><Link href={`/assignments/${a.id}`}><h3>{a.title}</h3></Link><span className="soft sm">Due {showDay(a.dueOn)}{a.skill ? `, ${skill(a.skill).name.toLowerCase()}` : ""}</span></li>)}</ul> : <p className="soft">No assignments yet.</p>}
-  </Panel></div></Page>;
+  const teachers = await people(c.id, "teacher"), kids = staff ? (await people(c.id, "student")).map((s) => s.id) : [me.id], g = await gradebook(c.id, kids);
+  const [ls] = await db.select({ n: count() }).from(t.lessons).where(eq(t.lessons.classId, c.id));
+  const done = await db.select({ s: t.lessonsDone.studentId }).from(t.lessonsDone).innerJoin(t.lessons, eq(t.lessons.id, t.lessonsDone.lessonId)).where(eq(t.lessons.classId, c.id));
+  const handed = staff ? (await db.select({ n: count() }).from(t.submissions).innerJoin(t.assignments, eq(t.assignments.id, t.submissions.assignmentId)).where(and(eq(t.assignments.classId, c.id), isNotNull(t.submissions.submittedAt))))[0]!.n : 0;
+  const tasks = g.items.filter((i) => i.type === "assignment").length, all = kids.map(g.overall).filter((x) => x !== null), mean = all.length ? all.reduce((a, x) => a + x, 0) / all.length : null;
+  const read = ls!.n && kids.length ? (100 * done.filter((d) => kids.includes(d.s)).length) / (ls!.n * kids.length) : null;
+  const label = `${c.name}, ${c.subject}`, soon = (await agenda(me, today(), addDays(today(), 21))).filter((e) => e.course === label).slice(0, 6);
+  return <Section title="Welcome" intro={teachers.length ? `Taught by ${joinWords(teachers.map((x) => x.name))}` : "No teacher has been added yet."}><div className="two"><div className="col">
+    <Panel title="About this course">{c.about ? <p className="pre">{c.about}</p> : <p className="soft">{staff ? "Tell students and families what this course covers." : "Your teacher hasn't written about this course yet."}</p>}
+      {staff && <details><summary>Edit</summary><Form action={saveAbout} hidden={{ classId: c.id }}><Field label="Course overview and syllabus"><textarea name="about" defaultValue={c.about} style={{ minHeight: 200 }} /></Field><button className="b">Save</button></Form></details>}</Panel>
+    <Panel title="Coming up">{soon.length ? <ul className="list">{soon.map((e) => <li key={e.key} className="row between">{e.href ? <Link href={e.href}><b>{e.title}</b></Link> : <b>{e.title}</b>}<span className="soft">{showDay(e.day)}</span></li>)}</ul> : <p className="soft">Nothing in the next three weeks.</p>}</Panel>
+  </div><Panel title={staff ? "How the class is doing" : "How you're doing"}><div className="row"><Ring value={read} label="Lessons done" /><div><b>Lessons done</b><p className="soft sm">{staff ? "Across every student" : `${done.filter((d) => d.s === me.id).length} of ${ls!.n}`}</p></div></div>
+    <div className="stats"><div><b>{percent(mean)}</b><span className="soft">{staff ? "Class average" : "Your grade so far"}</span></div>{staff && <><div><b>{kids.length}</b><span className="soft">Students</span></div><div><b>{tasks && kids.length ? percent((100 * handed) / (tasks * kids.length)) : "–"}</b><span className="soft">Work handed in</span></div></>}</div></Panel></div></Section>;
 }

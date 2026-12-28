@@ -3,6 +3,8 @@ import { answer, newCheck, NOT_SURE, question } from "@/lib/check";
 import { draftReport, firstStep, groups, trace } from "@/lib/gaps";
 import { isRealDay } from "@/lib/dates";
 import { checkPassword, hashPassword } from "@/lib/password";
+import { markQuiz, total } from "@/lib/quiz";
+import { overall, type Item } from "@/lib/grades";
 import { SKILLS, skill } from "@/lib/skills";
 
 describe("gaps", () => {
@@ -46,3 +48,26 @@ it("checks passwords", async () => {
   expect(await checkPassword("wrong horse", h)).toBe(false);
 });
 it("rejects impossible dates", () => expect([isRealDay("2026-02-30"), isRealDay("2026-02-28"), isRealDay("x")]).toEqual([false, true, false]));
+
+describe("quiz marking", () => {
+  const q = (id: string, kind: "choice" | "multi" | "short" | "written", right: string[], points = 2) => ({ id, kind, right, points });
+  it("needs every right answer and no wrong ones", () => {
+    const m = [q("m", "multi", ["0", "2"])];
+    expect([["0", "2"], ["2", "0"], ["0"], ["0", "1", "2"], []].map((a) => markQuiz(m, { m: a }).m)).toEqual([2, 2, 0, 0, 0]);
+  });
+  it("forgives capitals and spaces in short answers", () => expect(markQuiz([q("s", "short", ["Three quarters"])], { s: ["  three   QUARTERS "] }).s).toBe(2));
+  it("waits for the teacher only when something was written", () => {
+    expect(total(markQuiz([q("w", "written", [])], { w: ["because"] }))).toBeNull();
+    expect(total(markQuiz([q("w", "written", [])], {}))).toBe(0);
+  });
+});
+describe("overall grade", () => {
+  const i = (id: string, max: number, categoryId: string | null = null): Item => ({ id, max, categoryId, type: "assignment", title: "", dueOn: "" });
+  const cats = [{ id: "h", name: "", weight: 40 }, { id: "t", name: "", weight: 60 }];
+  it("leaves out unmarked work", () => expect(overall([i("a", 10), i("b", 10)], new Map([["a", 8]]), [])).toBe(80));
+  it("weighs parts, and only those with marks", () => {
+    expect(overall([i("a", 10, "h"), i("b", 10, "t")], new Map([["a", 10], ["b", 5]]), cats)).toBeCloseTo(70);
+    expect(overall([i("a", 10, "h"), i("b", 10, "t")], new Map([["a", 10]]), cats)).toBe(100);
+  });
+  it("is empty before anything is marked", () => expect(overall([i("a", 10)], new Map(), cats)).toBeNull());
+});

@@ -1,10 +1,20 @@
+import { and, count, eq, isNull, ne, or } from "drizzle-orm";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { logout } from "@/app/actions";
+import { Glyph, NavLink } from "@/components/nav";
+import { db } from "@/db";
+import { conversations, messages, notices } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const me = await requireUser();
-  return <><header className="top"><div className="w"><Link className="brand" href="/home">Nsaa</Link><nav aria-label="Main"><Link href="/home">Home</Link>
-    {me.role === "admin" && <Link href="/people">People</Link>}{me.role === "student" && <><Link href="/check">Gap check</Link><Link href={`/students/${me.id}`}>My progress</Link></>}
-    <Link href="/account">Account</Link></nav><form action={logout}><button>Sign out</button></form></div></header>{children}</>;
+  const [[m], [n]] = await Promise.all([
+    db.select({ n: count() }).from(messages).innerJoin(conversations, eq(conversations.id, messages.conversationId)).where(and(or(eq(conversations.aId, me.id), eq(conversations.bId, me.id)), ne(messages.senderId, me.id), isNull(messages.readAt))),
+    db.select({ n: count() }).from(notices).where(and(eq(notices.userId, me.id), isNull(notices.readAt))),
+  ]);
+  return <div className="shell"><div className="side"><i className="edge" /><Link className="brand" href="/home">Nsaa</Link>
+    <nav className="nav main" aria-label="Main"><NavLink href="/home" icon="home">Home</NavLink><NavLink href="/calendar" icon="calendar">Calendar</NavLink><NavLink href="/messages" icon="messages" n={m!.n}>Messages</NavLink>
+      {me.role === "admin" && <NavLink href="/people" icon="people">People</NavLink>}{me.role === "student" && <><NavLink href="/check" icon="check">Gap check</NavLink><NavLink href={`/students/${me.id}`} icon="progress">Progress</NavLink></>}</nav>
+    <div className="nav foot"><NavLink href="/notices" icon="bell" n={n!.n}>Updates</NavLink><NavLink href="/account" icon="account">Account</NavLink><form action={logout}><button><Glyph name="out" /><span>Sign out</span></button></form></div>
+  </div><div>{children}</div></div>;
 }
