@@ -21,14 +21,15 @@ export const Swatchlet = ({ v }: { v: Value }) => <svg className="chip" viewBox=
 export function MeritCloth({ values, name, size }: { values: Value[]; name: string; /** Strips in a finished cloth. Without it, the cloth keeps growing. */ size?: number }) {
   const last = values.slice(-(size ?? 36)), slots = size ?? Math.max(12, Math.ceil((last.length + 1) / 6) * 6);
   return (
-    <svg className="merit weave" viewBox={`0 0 ${slots * 40} 240`} preserveAspectRatio="none" role="img" aria-label={`${name}'s cloth has ${values.length} woven ${values.length === 1 ? "strip" : "strips"}`}>
+    <div className="loom"><svg className="merit weave" viewBox={`0 0 ${slots * 40} 240`} preserveAspectRatio="none" role="img" aria-label={`${name}'s cloth has ${values.length} woven ${values.length === 1 ? "strip" : "strips"}`}>
       {Array.from({ length: slots }, (_, x) => {
         const v = last[x];
         return <g key={x} className={v ? "strip" : ""} style={{ "--i": x } as CSSProperties}>{v
           ? <>{[0, 1, 2, 3, 4, 5].map((y) => <g key={y} transform={`translate(${x * 40} ${y * 40})`}><Motif v={v} /></g>)}<path d={`M${x * 40} 0v240`} stroke="#2a0b20" strokeWidth="2" /></>
           : [5, 15, 25, 35].map((d) => <path key={d} d={`M${x * 40 + d} 0v240`} className="warp" />)}</g>;
       })}
-    </svg>
+      {last.length < slots && <rect className="shuttle" x={last.length * 40 + 12} y="4" width="16" height="44" rx="8" />}
+    </svg></div>
   );
 }
 export const ValueKey = () => <div className="key">{(Object.keys(VALUES) as Value[]).map((v) => <span key={v}><Swatchlet v={v} />{VALUES[v]}</span>)}</div>;

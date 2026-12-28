@@ -203,7 +203,7 @@ export async function submitWork(_: FormState, fd: FormData): Promise<FormState>
       }
       return s;
     });
-    return saved ? { ok: "Handed in. You can change it until it is marked." } : { error: "This work has been marked, so it can't be changed." };
+    return saved ? { ok: "Handed in. You can change it until it is marked.", cheer: true } : { error: "This work has been marked, so it can't be changed." };
   });
 }
 export async function gradeWork(_: FormState, fd: FormData): Promise<FormState> {

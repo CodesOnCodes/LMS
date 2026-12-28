@@ -52,7 +52,7 @@ export async function setLessonDone(_: FormState, fd: FormData): Promise<FormSta
     if (!l || !(await findClass(me, l.classId))) return DENIED;
     if (d.done === "yes") await db.insert(t.lessonsDone).values({ lessonId: l.id, studentId: me.id }).onConflictDoNothing();
     else await db.delete(t.lessonsDone).where(and(eq(t.lessonsDone.lessonId, l.id), eq(t.lessonsDone.studentId, me.id)));
-    return {};
+    return { cheer: d.done === "yes" };
   });
 }
 export async function addFile(_: FormState, fd: FormData): Promise<FormState> {

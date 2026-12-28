@@ -1,1 +1,1 @@
-export type FormState = { error?: string; ok?: string; /** A table to show and download once, heading row first. */ rows?: string[][] };
+export type FormState = { error?: string; ok?: string; /** Something worth celebrating. A woven ribbon sweeps by. */ cheer?: boolean; /** A table to show and download once, heading row first. */ rows?: string[][] };

@@ -207,7 +207,7 @@ export async function giveCertificate(_: FormState, fd: FormData): Promise<FormS
     if (!s) return DENIED;
     const [c] = await db.insert(t.certificates).values({ ...d, createdBy: me.id }).returning();
     await notify([s.id, ...(await familyOf([s.id]))], `${s.name} received a certificate: ${d.title}`, `/certificates/${c!.id}`);
-    return { ok: "Certificate awarded." };
+    return { ok: "Certificate awarded.", cheer: true };
   });
 }
 const mayRemove = (me: Me, by: string | null) => me.role === "admin" || by === me.id;

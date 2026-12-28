@@ -144,7 +144,7 @@ export async function giveMerit(_: FormState, fd: FormData): Promise<FormState> 
     if (!s) return DENIED;
     await db.insert(t.merits).values({ ...d, createdBy: me.id });
     await notify([s.id, ...(await familyOf([s.id]))], `${s.name} earned a strip for ${VALUES[d.value as keyof typeof VALUES].toLowerCase()}`, `/students/${s.id}`);
-    return { ok: "Woven into their cloth." };
+    return { ok: "Woven into their cloth.", cheer: true };
   });
 }
 export async function removeMerit(_: FormState, fd: FormData): Promise<FormState> {

@@ -14,6 +14,6 @@ export const dyeOf = (x: string) => { const d = pick(x); return [d.ground, d.bri
 /** The page colours for a school. Only the fixed values above ever reach the stylesheet. */
 export function themeCss(x: string) {
   const d = pick(x), mix = (n: number, to: string) => `color-mix(in srgb,${d.ground} ${n}%,${to})`;
-  const page = d === THEMES.plum ? "" : `--bg:light-dark(${mix(3, "#fff")},${mix(28, "#060606")});--ink:light-dark(${mix(55, "#000")},#f5f1ea);--soft:light-dark(${mix(35, "#6a6a6a")},#b9b6b0);--panel:light-dark(#fff,${mix(46, "#0a0a0a")});--line:light-dark(${mix(12, "#fff")},${mix(72, "#777")});--wash:light-dark(${mix(8, "#fff")},${mix(78, "#333")});`;
+  const page = d === THEMES.plum ? "" : `--bg:light-dark(${mix(6, "#fff")},${mix(28, "#060606")});--ink:light-dark(${mix(55, "#000")},#f5f1ea);--soft:light-dark(${mix(35, "#6a6a6a")},#b9b6b0);--panel:light-dark(#fff,${mix(46, "#0a0a0a")});--line:light-dark(${mix(12, "#fff")},${mix(72, "#777")});--wash:light-dark(${mix(8, "#fff")},${mix(78, "#333")});`;
   return `:root{--plum:${d.ground};--coral:${d.bright};--champ:${d.pale};--rose:${d.middle};--btn:light-dark(${d.ground},${d.pale});--onbtn:light-dark(#fff,${d.ground});--link:light-dark(${d.link.join()});--chart:light-dark(${d.chart.join()});${page}}`;
 }

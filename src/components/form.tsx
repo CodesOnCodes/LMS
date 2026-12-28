@@ -8,7 +8,7 @@ type Props = { action: (s: FormState, fd: FormData) => Promise<FormState>; hidde
 export function Form({ action, hidden = {}, children, clear, className = "stack" }: Props) {
   const [state, send, busy] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (clear && state.ok) ref.current?.reset(); }, [state, clear]);
+  useEffect(() => { if (clear && state.ok) ref.current?.reset(); if (state.cheer) dispatchEvent(new Event("cheer")); }, [state, clear]);
   return (
     <form ref={ref} action={send} className={className} aria-busy={busy} onSubmit={(e) => {
       e.preventDefault();

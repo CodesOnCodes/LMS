@@ -17,7 +17,7 @@ export function NavLink({ href, icon, children, n = 0, wide }: { href: string; i
 }
 export function Tabs({ base, tabs }: { base: string; tabs: [string, string][] }) {
   const path = usePathname();
-  return <nav className="tabs" aria-label="Course"><div className="w">{tabs.map(([p, n]) => { const on = path === base + p; return <Link key={p} href={base + p} scroll={false} aria-current={on ? "page" : undefined}>{n}{on && <ViewTransition name="tab-ink" share="morph" default="none"><span className="ink" /></ViewTransition>}</Link>; })}</div></nav>;
+  return <nav className="tabs" aria-label="Course"><div className="w">{tabs.map(([p, n]) => { const on = path === base + p; return <Link key={p} href={base + p} scroll={false} aria-current={on ? "page" : undefined}>{n}<Wait />{on && <ViewTransition name="tab-ink" share="morph" default="none"><span className="ink" /></ViewTransition>}</Link>; })}</div></nav>;
 }
 /** Runs an action once the page is on screen, such as marking messages as read. */
 export function OnView({ run, when }: { run: () => Promise<void>; when: string | number }) {
